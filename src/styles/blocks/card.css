@@ -15,12 +15,15 @@
 }
 .event__date{
   flex:0 0 4.5rem;
+  align-self:start;
+  padding-block-start:4px; /* lines the month up with the cap height of the title */
   font-size:var(--step-3);
-  line-height:.9;
-  text-align:center;
+  line-height:1;
+  text-align:end;
 }
 .event__month{
-  margin-block-end:.3em;
+  display:block;
+  line-height:1;
   font-family:var(--font-body);
   color:var(--surface-accent);
 }
@@ -34,7 +37,17 @@
   font-size:min(1.15em,calc(4.4rem / (var(--len) * .42)));
   line-height:1;
 }
-.event__body{flex:1 1 14rem}
+.event__body{
+  flex:1 1 14rem;
+  align-self:start;
+}
+.event__meta a{
+  text-decoration:underline;
+  text-underline-offset:.2em;
+}
+.event__meta a i{
+  margin-inline-end:.4em;
+}
 .event__meta{
   font-size:var(--step--1);
   font-weight:600;

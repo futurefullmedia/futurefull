@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Hero from "../components/Hero.astro";
-import { getEvents, fmt, eventSpan } from '../lib/calendar';
+import { getEvents, fmt, eventSpan, transitUrl } from '../lib/calendar';
 import { getNews } from '../lib/newsletter';
 
 const [events, news] = await Promise.all([getEvents(), getNews()]);
@@ -64,7 +64,7 @@ const newsDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', da
                   <div class="event__body stack space-s-2">
                     <h4 class="title">{e.title}</h4>
                     <p class="event__meta">
-                      <span class:list={['badge', e.kind === 'irl' ? 'surface-sun' : 'surface-navy']}>{e.kind === 'irl' ? 'IRL' : 'URL'}</span>{[eventSpan(e).time, e.venue].filter(Boolean).join(' · ')}
+                      <span class:list={['badge', e.kind === 'irl' ? 'surface-sun' : 'surface-navy']}>{e.kind === 'irl' ? 'IRL' : 'URL'}</span>{eventSpan(e).time}{e.venue && ' · '}{transitUrl(e) ? <a href={transitUrl(e)} rel="noopener" target="_blank"><i class="fas fa-location-dot"></i>{e.venue}</a> : e.venue}
                     </p>
                     {e.blurb && <p class="event__blurb">{e.blurb}</p>}
                   </div>

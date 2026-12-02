@@ -9,6 +9,7 @@ export type CalEvent = {
   start: Date;
   end: Date;
   venue: string;
+  address: string; // the full LOCATION, lines joined with commas
   allDay: boolean; // date-only DTSTART; the ICS end date is exclusive, so the last day is end - 1
   kind: 'irl' | 'url';
   lfg: boolean; // title tagged [LFG]: the artist-development track (Looking For Group)
@@ -65,6 +66,7 @@ export async function getEvents(): Promise<CalEvent[]> {
       start,
       end,
       venue: location.split('\n')[0],
+      address: location.split('\n').map((l) => l.trim()).filter(Boolean).join(', '),
       kind: isURL(location) ? 'url' : 'irl',
       url: f.URL || description.match(/https?:\/\/\S+/)?.[0] || '',
       // Google appointment schedules append "----( Video Call )----", the booking link, and "---===---".
@@ -101,3 +103,9 @@ export const eventSpan = (e: CalEvent) => {
     time: e.allDay ? 'All day' : e.end > e.start ? `${fmt.time(e.start)} – ${fmt.time(e.end)}` : fmt.time(e.start),
   };
 };
+
+// Google Maps directions by transit to an IRL event's location. Empty for URL events, no location, or "TBD".
+export const transitUrl = (e: CalEvent) =>
+  e.kind === 'irl' && e.address && !/^(tbd|tba)\b/i.test(e.address)
+    ? `https://www.google.com/maps/dir/?api=1&travelmode=transit&destination=${encodeURIComponent(e.address)}`
+    : '';

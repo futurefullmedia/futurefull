@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Logo from '../components/Logo.astro';
-import { getEvents, fmt, eventSpan as span } from '../lib/calendar';
+import { getEvents, fmt, eventSpan as span, transitUrl } from '../lib/calendar';
 import { getNews } from '../lib/newsletter';
 
 const [events, news] = await Promise.all([getEvents(), getNews(3)]);
@@ -34,7 +34,7 @@ const socials = [
   { href: 'mailto:hello@futurefullstories.com', label: 'Email', icon: 'fas fa-envelope' },
 ];
 const upcoming = events.filter((e) => e !== nextOlamina).slice(0, 4);
-const newsSurfaces = ['surface-navy', 'surface-coral', 'surface-sun'];
+const newsSurfaces = ['surface-navy', 'surface-coral', 'surface-cream'];
 const newsDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 ---
 
@@ -70,7 +70,14 @@ const newsDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', da
                   </div>
                   <div class="event__body stack space-s-2">
                     <h3 class="title">{e.title}</h3>
-                    <p class="event__meta">{[span(e).time, e.venue].filter(Boolean).join(' · ')}</p>
+<p class="event__meta">
+                      {[span(e).time, !transitUrl(e) && e.venue].filter(Boolean).join(' · ')}
+                      {transitUrl(e) && (
+                        <>
+                          {' · '}<a href={transitUrl(e)} rel="noopener" target="_blank"><i class="fas fa-location-dot"></i>{e.venue}</a>
+                        </>
+                      )}
+                    </p>
                     {drop && (
                       <details class="event__more">
                         <summary>Details</summary>
@@ -165,10 +172,7 @@ const newsDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', da
     text-align:start;
   }
   .links__events .event__date{
-    align-self:center;
-    text-align:center;
-    line-height:1;
-    padding-block:var(--s0);
+    padding-block:calc(var(--s0) + 4px) var(--s0);
     padding-inline-start:var(--s0);
   }
   .links__events .event__body{
