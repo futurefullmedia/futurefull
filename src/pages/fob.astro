@@ -11,14 +11,14 @@ import Logo from '../components/Logo.astro';
       <h1 class="center" style="--measure:12ch"><span class="density-light">Be part of what happens</span> next</h1>
       <p>The occasional update on art, stories, and play, and the future. No spam.</p>
       <!-- Posts in this tab (no popup: people arrive here from a QR code on a phone). Buttondown shows its own
-           "check your email" page after. tag=paxu2026 tags these signups (Buttondown creates the tag on first use). -->
+           "check your email" page after. tag="PAX Unplugged 2026" tags these signups (Buttondown creates the tag on first use). -->
       <form
         class="cluster justify-center"
         action="https://buttondown.com/api/emails/embed-subscribe/futurefullstories"
         method="post"
       >
         <input class="input" type="email" name="email" placeholder="you@somewhere.good" required aria-label="Email address" autocomplete="email" />
-        <input type="hidden" name="tag" value="paxu2026" />
+        <input type="hidden" name="tag" value="PAX Unplugged 2026" />
         <input type="hidden" value="1" name="embed" />
         <button class="btn" data-variant="accent" type="submit">Count me in</button>
       </form>
