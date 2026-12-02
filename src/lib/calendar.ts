@@ -10,6 +10,7 @@ export type CalEvent = {
   end: Date;
   venue: string;
   kind: 'irl' | 'url';
+  lfg: boolean; // title tagged [LFG]: the artist-development track (Looking For Group)
   url: string;
   blurb: string;
 };
@@ -58,6 +59,7 @@ export async function getEvents(): Promise<CalEvent[]> {
     const location = f.LOCATION ?? '';
     events.push({
       title: (f.SUMMARY ?? '').replace(/^\[\w+\]\s*/, ''),
+      lfg: /^\[lfg\]/i.test(f.SUMMARY ?? ''),
       start,
       end,
       venue: location.split('\n')[0],
