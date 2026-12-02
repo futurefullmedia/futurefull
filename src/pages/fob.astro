@@ -1,0 +1,36 @@
+---
+import Base from '../layouts/Base.astro';
+import Logo from '../components/Logo.astro';
+---
+
+<Base title="Futurefull · Join" description="Join the Futurefull mailing list." footer={false}>
+  <div class="strip"></div>
+  <main class="join region surface-sun text-center">
+    <div class="wrap stack space-s2">
+      <a href="/" aria-label="Futurefull"><Logo className="join__logo" /></a>
+      <h1 class="center" style="--measure:12ch"><span class="density-light">Be part of what happens</span> next</h1>
+      <p>The occasional update on art, stories, and play, and the future. No spam.</p>
+      <!-- Posts in this tab (no popup: people arrive here from a QR code on a phone). Buttondown shows its own
+           "check your email" page after. tag=paxu2026 tags these signups (Buttondown creates the tag on first use). -->
+      <form
+        class="cluster justify-center"
+        action="https://buttondown.com/api/emails/embed-subscribe/futurefullstories"
+        method="post"
+      >
+        <input class="input" type="email" name="email" placeholder="you@somewhere.good" required aria-label="Email address" autocomplete="email" />
+        <input type="hidden" name="tag" value="paxu2026" />
+        <input type="hidden" value="1" name="embed" />
+        <button class="btn" data-variant="accent" type="submit">Count me in</button>
+      </form>
+    </div>
+  </main>
+</Base>
+
+<style>
+  .join{
+    min-block-size:calc(100dvh - 40px);
+    display:grid;
+    align-content:center;
+  }
+  .join__logo{inline-size:min(14rem,70%);margin-inline:auto}
+</style>
