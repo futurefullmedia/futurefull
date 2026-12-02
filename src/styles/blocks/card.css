@@ -28,10 +28,11 @@
   display:block;
   white-space:nowrap;
 }
-/* ranges ("5–6", "23–31") shrink to stay on one line in the date column */
+/* ranges ("5–6", "23–31") use the light/condensed density so they can run bigger, and shrink to fit one line */
 .event__day--range{
-  font-size:min(.75em,calc(4.4rem / var(--len)));
-  line-height:1.1;
+  font-variation-settings:"DNST" var(--dnst-light);
+  font-size:min(1.15em,calc(4.4rem / (var(--len) * .42)));
+  line-height:1;
 }
 .event__body{flex:1 1 14rem}
 .event__meta{
