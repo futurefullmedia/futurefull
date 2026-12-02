@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Logo from '../components/Logo.astro';
-import { getEvents, fmt } from '../lib/calendar';
+import { getEvents, fmt, eventSpan as span } from '../lib/calendar';
 import { getNews } from '../lib/newsletter';
 
 const [events, news] = await Promise.all([getEvents(), getNews(3)]);
@@ -19,12 +19,8 @@ const blurbs: 'dropdown' | 'plain' = 'plain';
 // Time-boxed links, pinned above Olamina. They show between `from` (optional) and `until`, then drop off
 // on their own: the build leaves out expired ones, and a tiny script on the page hides any that expire
 // while the built page is still live (the site only rebuilds when the build hook fires).
-const featured = [
-  {
-    label: 'Sign up for a creator interview at PAX U!',
-    href: 'https://calendar.google.com/calendar/u/0/appointments/schedules/AcZssZ1TdEJGqpFjPxdO9hX4EO8JCXcqbSGlL1dY4HELNW7TPljDgmyAZElzm_Vqex91mjqy30BYRH1n',
-    until: '2026-12-06T23:59:59-05:00',
-  },
+const featured: { label: string; href: string; until: string }[] = [
+  // { label: 'Sign up for…', href: 'https://…', until: '2026-12-06T23:59:59-05:00' },
 ].filter((f) => new Date(f.until) > new Date());
 
 // Evergreen links. Edit here; events and news below update on every build.
@@ -38,10 +34,12 @@ const socials = [
   { href: 'mailto:hello@futurefullstories.com', label: 'Email', icon: 'fas fa-envelope' },
 ];
 const upcoming = events.filter((e) => e !== nextOlamina).slice(0, 4);
-const newsDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+const newsSurfaces = ['surface-navy', 'surface-coral', 'surface-sun'];
+const newsDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 ---
 
 <Base title="Futurefull · Links" description="Upcoming events, newsletter, and ways to find Futurefull." footer={false}>
+  <div class="strip"></div>
   <main class="links surface-sun">
     <div class="stack space-s1">
       <a href="/" aria-label="Futurefull"><Logo className="links__logo" /></a>
@@ -61,20 +59,18 @@ const newsDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', da
       {upcoming.length > 0 && (
         <ul class="stack space-s-1 links__block links__events" role="list">
           {upcoming.map((e) => {
-            const href = e.url || '/#events';
-            // dropdown: the card is a plain box, the title links out, and the blurb opens under it.
-            // plain: the whole card links out and the blurb shows (clamped to 3 lines).
+            // dropdown: the blurb opens under a Details toggle. plain: it shows, clamped to 3 lines.
             const drop = blurbs === 'dropdown' && e.blurb;
-            const Card = drop ? 'article' : 'a';
             return (
               <li>
-                <Card class="card event surface-white" href={drop ? undefined : href}>
+                <article class="card event surface-white">
                   <div class="event__date display">
-                    <small class="event__month eyebrow">{fmt.month(e.start)}</small>{fmt.day(e.start)}
+                    <small class="event__month eyebrow">{span(e).month}</small>
+                    <span class:list={['event__day', span(e).range && 'event__day--range']} style={`--len:${span(e).day.length}`}>{span(e).day}</span>
                   </div>
                   <div class="event__body stack space-s-2">
-                    <h3 class="title">{drop ? <a href={href}>{e.title}</a> : e.title}</h3>
-                    <p class="event__meta">{[fmt.time(e.start), e.venue].filter(Boolean).join(' · ')}</p>
+                    <h3 class="title">{e.title}</h3>
+                    <p class="event__meta">{[span(e).time, e.venue].filter(Boolean).join(' · ')}</p>
                     {drop && (
                       <details class="event__more">
                         <summary>Details</summary>
@@ -82,9 +78,9 @@ const newsDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', da
                       </details>
                     )}
                     {!drop && blurbs === 'plain' && e.blurb && <p class="event__blurb">{e.blurb}</p>}
+                    {e.url && <a class="btn links__rsvp" data-size="small" href={e.url}>{e.kind === 'irl' ? 'RSVP' : 'Join'}</a>}
                   </div>
-                  <span class:list={['badge', 'links__kind', e.lfg ? 'surface-coral' : e.kind === 'irl' ? 'surface-sun' : 'surface-navy']}>{e.lfg ? 'LFG' : e.kind === 'irl' ? 'IRL' : 'URL'}</span>
-                </Card>
+                </article>
               </li>
             );
           })}
@@ -98,14 +94,15 @@ const newsDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', da
       </ul>
 
       {news.length > 0 && (
-        <section class="stack space-s-1 links__block">
-          <h2 class="eyebrow" data-rule>Latest news</h2>
-          <ul class="stack space-s-1" role="list">
-            {news.map((n) => (
+        <section class="stack space-s-1 links__block links__news">
+          <h2><span class="density-light">Latest</span> news</h2>
+          <ul class="stack space-s0" role="list">
+            {news.map((n, i) => (
               <li>
-                <a class="btn links__row" data-variant="outline" href={n.link}>
-                  <span class="links__date">{newsDate(n.date)}</span>
-                  <span>{n.title}</span>
+                <a class:list={['card news', newsSurfaces[i % newsSurfaces.length]]} href={n.link}>
+                  <small class="eyebrow">{newsDate(n.date)}</small>
+                  <h3 class="title">{n.title}</h3>
+                  <span class="eyebrow news__cta">Read →</span>
                 </a>
               </li>
             ))}
@@ -113,7 +110,7 @@ const newsDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', da
         </section>
       )}
 
-      <p class="links__legal">Futurefull Media is a sponsored project of Fractured Atlas.</p>
+      
     </div>
   </main>
 </Base>
@@ -126,7 +123,7 @@ const newsDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', da
 
 <style>
   .links{
-    min-block-size:100dvh;
+    min-block-size:calc(100dvh - 40px);
     padding:var(--s2) var(--s1);
   }
   .links > div{
@@ -155,17 +152,12 @@ const newsDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', da
     gap:.2em;
     justify-content:center;
   }
-  .links__date,.links__meta{
-    font-size:var(--step--1);
-    letter-spacing:.08em;
-    font-weight:800;
-  }
-  .links__meta{color:inherit;opacity:.75}
-  .links h2{text-align:center}
+  .links__news{text-align:start}
   .links > div > .links__block{margin-block-start:var(--s1)}
+  .links > div > .links__news{margin-block-start:var(--s3)}
   .links__events .event{
     display:grid;
-    grid-template-columns:4.5rem 1fr auto;
+    grid-template-columns:5.5rem 1fr;
     align-items:stretch;
     gap:0 var(--s0);
     padding:0;
@@ -182,9 +174,9 @@ const newsDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', da
   .links__events .event__body{
     align-self:center;
     padding-block:var(--s0);
+    padding-inline-end:var(--s0);
   }
-  .links__events .title a{text-decoration:none}
-  .links__events .title a:hover{text-decoration:underline}
+  .links__rsvp{justify-self:start}
   .event__more summary{
     cursor:pointer;
     font-size:var(--step--1);
@@ -216,10 +208,4 @@ const newsDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', da
     opacity:.7;
   }
 
-  h2.eyebrow {
-    font-family: var(--font-title);
-    font-weight: 800;
-    letter-spacing: normal;
-    font-size: 2rem;
-  }
 </style>

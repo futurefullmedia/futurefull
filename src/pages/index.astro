@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Hero from "../components/Hero.astro";
-import { getEvents, fmt } from '../lib/calendar';
+import { getEvents, fmt, eventSpan } from '../lib/calendar';
 import { getNews } from '../lib/newsletter';
 
 const [events, news] = await Promise.all([getEvents(), getNews()]);
@@ -58,12 +58,13 @@ const newsDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', da
               <li>
                 <article class="card event surface-white">
                   <div class="event__date display">
-                    <small class="event__month eyebrow">{fmt.month(e.start)}</small>{fmt.day(e.start)}
+                    <small class="event__month eyebrow">{eventSpan(e).month}</small>
+                    <span class:list={['event__day', eventSpan(e).range && 'event__day--range']} style={`--len:${eventSpan(e).day.length}`}>{eventSpan(e).day}</span>
                   </div>
                   <div class="event__body stack space-s-2">
                     <h4 class="title">{e.title}</h4>
                     <p class="event__meta">
-                      <span class:list={['badge', e.kind === 'irl' ? 'surface-sun' : 'surface-navy']}>{e.kind === 'irl' ? 'IRL' : 'URL'}</span>{fmt.time(e.start)} · {e.venue}
+                      <span class:list={['badge', e.kind === 'irl' ? 'surface-sun' : 'surface-navy']}>{e.kind === 'irl' ? 'IRL' : 'URL'}</span>{[eventSpan(e).time, e.venue].filter(Boolean).join(' · ')}
                     </p>
                     {e.blurb && <p class="event__blurb">{e.blurb}</p>}
                   </div>

@@ -9,6 +9,7 @@ export type CalEvent = {
   start: Date;
   end: Date;
   venue: string;
+  allDay: boolean; // date-only DTSTART; the ICS end date is exclusive, so the last day is end - 1
   kind: 'irl' | 'url';
   lfg: boolean; // title tagged [LFG]: the artist-development track (Looking For Group)
   url: string;
@@ -59,13 +60,19 @@ export async function getEvents(): Promise<CalEvent[]> {
     const location = f.LOCATION ?? '';
     events.push({
       title: (f.SUMMARY ?? '').replace(/^\[\w+\]\s*/, ''),
+      allDay: /^\d{8}$/.test(f.DTSTART),
       lfg: /^\[lfg\]/i.test(f.SUMMARY ?? ''),
       start,
       end,
       venue: location.split('\n')[0],
       kind: isURL(location) ? 'url' : 'irl',
       url: f.URL || description.match(/https?:\/\/\S+/)?.[0] || '',
-      blurb: description.replace(/<[^>]*>/g, ' ').replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim(),
+      // Google appointment schedules append "----( Video Call )----", the booking link, and "---===---".
+      blurb: description
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/-{2,}\s*\([^)]*\)\s*-{2,}/g, ' ')
+        .replace(/[-=]{3,}/g, ' ')
+        .replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim(),
     });
   }
 
@@ -78,4 +85,19 @@ export const fmt = {
   day: (d: Date) => d.toLocaleString('en-US', { day: 'numeric', timeZone: tz }),
   time: (d: Date) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: tz }),
   short: (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: tz }),
+};
+
+// Date block and time line for an event, showing ranges: "4–6" / "DEC–JAN", "7:00 AM – 5:00 PM".
+// All-day events have an exclusive end date in the ICS, so the last day is end - 1.
+export const eventSpan = (e: CalEvent) => {
+  const last = e.allDay ? new Date(e.end.getTime() - 864e5) : e.end;
+  const sameMonth = fmt.month(e.start) === fmt.month(last);
+  const sameDay = sameMonth && fmt.day(e.start) === fmt.day(last);
+  const single = sameDay || last < e.start;
+  return {
+    month: sameMonth ? fmt.month(e.start) : `${fmt.month(e.start)}–${fmt.month(last)}`,
+    day: single ? fmt.day(e.start) : `${fmt.day(e.start)}–${fmt.day(last)}`,
+    range: !single,
+    time: e.allDay ? 'All day' : e.end > e.start ? `${fmt.time(e.start)} – ${fmt.time(e.end)}` : fmt.time(e.start),
+  };
 };

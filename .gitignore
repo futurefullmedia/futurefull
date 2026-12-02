@@ -137,3 +137,7 @@ dist
 
 # Astro
 .astro/
+
+
+# Netlify
+.netlify/
