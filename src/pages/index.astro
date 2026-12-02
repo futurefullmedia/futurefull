@@ -56,7 +56,7 @@ const newsDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', da
           <ul class="stack space-s0" role="list">
             {events.map((e) => (
               <li>
-                <article class="card event surface-white">
+                <article class="card event surface-white" style="--event-date-w:6rem;--event-range-max:1.6em">
                   <div class="event__date display">
                     <small class="event__month eyebrow">{eventSpan(e).month}</small>
                     <span class:list={['event__day', eventSpan(e).range && 'event__day--range']} style={`--len:${eventSpan(e).day.length}`}>{eventSpan(e).day}</span>
@@ -68,7 +68,7 @@ const newsDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', da
                     </p>
                     {e.blurb && <p class="event__blurb">{e.blurb}</p>}
                   </div>
-                  {e.url && <a class="btn" href={e.url}>{e.kind === 'irl' ? 'RSVP' : 'Join'}</a>}
+                  {e.url && <a class="btn" href={e.url}>{e.cta || (e.kind === 'irl' ? 'RSVP' : 'Join')}</a>}
                 </article>
               </li>
             ))}

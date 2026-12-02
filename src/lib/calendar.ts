@@ -15,6 +15,7 @@ export type CalEvent = {
   lfg: boolean; // title tagged [LFG]: the artist-development track (Looking For Group)
   url: string;
   blurb: string;
+  cta: string; // button label from a "CTA: …" line in the description; empty = default (RSVP / Join)
 };
 
 const unescapeText = (v: string) =>
@@ -57,10 +58,16 @@ export async function getEvents(): Promise<CalEvent[]> {
     const end = f.DTEND ? parseDate(f.DTEND) : start;
     if (end < now) continue;
 
-    const description = f.DESCRIPTION ?? '';
+    // A line like "CTA: Sign up" sets the button label and is kept out of the public blurb.
+    const ctaLine = /^[ \t]*CTA:[ \t]*(.+?)[ \t]*$/im;
+    // Descriptions saved as HTML use <br> / </p> for line breaks, so turn those into newlines first.
+    const raw = (f.DESCRIPTION ?? '').replace(/<br\s*\/?>|<\/(?:p|div|li)>/gi, '\n');
+    const cta = raw.match(ctaLine)?.[1]?.replace(/<[^>]*>/g, '').trim() ?? '';
+    const description = raw.replace(new RegExp(ctaLine.source, 'gim'), '');
     const location = f.LOCATION ?? '';
     events.push({
       title: (f.SUMMARY ?? '').replace(/^\[\w+\]\s*/, ''),
+      cta,
       allDay: /^\d{8}$/.test(f.DTSTART),
       lfg: /^\[lfg\]/i.test(f.SUMMARY ?? ''),
       start,

@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Logo from '../components/Logo.astro';
+import Sponsor from '../components/Sponsor.astro';
 import { getEvents, fmt, eventSpan as span, transitUrl } from '../lib/calendar';
 import { getNews } from '../lib/newsletter';
 
@@ -27,6 +28,7 @@ const featured: { label: string; href: string; until: string }[] = [
 const links = [
   { href: '/', label: 'futurefullstories.com' },
   { href: 'https://buttondown.com/futurefullstories', label: 'Join the mailing list' },
+  { href: 'https://fundraising.fracturedatlas.org/futurefull-stories', label: 'Donate', accent: true },
 ];
 const socials = [
   { href: 'https://www.instagram.com/futurefullstories', label: 'Instagram', icon: 'fab fa-instagram' },
@@ -63,7 +65,7 @@ const newsDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', da
             const drop = blurbs === 'dropdown' && e.blurb;
             return (
               <li>
-                <article class="card event surface-white">
+                <article class="card event surface-white" style="--event-date-w:5.5rem;--event-range-max:1.6em">
                   <div class="event__date display">
                     <small class="event__month eyebrow">{span(e).month}</small>
                     <span class:list={['event__day', span(e).range && 'event__day--range']} style={`--len:${span(e).day.length}`}>{span(e).day}</span>
@@ -85,7 +87,7 @@ const newsDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', da
                       </details>
                     )}
                     {!drop && blurbs === 'plain' && e.blurb && <p class="event__blurb">{e.blurb}</p>}
-                    {e.url && <a class="btn links__rsvp" data-size="small" href={e.url}>{e.kind === 'irl' ? 'RSVP' : 'Join'}</a>}
+                    {e.url && <a class="btn links__rsvp" data-size="small" href={e.url}>{e.cta || (e.kind === 'irl' ? 'RSVP' : 'Join')}</a>}
                   </div>
                 </article>
               </li>
@@ -96,7 +98,7 @@ const newsDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', da
 
       <ul class="stack space-s-1 links__block" role="list">
         {links.map((l) => (
-          <li><a class="btn links__row" href={l.href}>{l.label}</a></li>
+          <li><a class="btn links__row" data-variant={l.accent ? 'accent' : undefined} href={l.href}>{l.label}</a></li>
         ))}
       </ul>
 
@@ -117,7 +119,7 @@ const newsDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', da
         </section>
       )}
 
-      
+      <Sponsor />
     </div>
   </main>
 </Base>
@@ -164,7 +166,7 @@ const newsDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', da
   .links > div > .links__news{margin-block-start:var(--s3)}
   .links__events .event{
     display:grid;
-    grid-template-columns:5.5rem 1fr;
+    grid-template-columns:6.5rem 1fr;
     align-items:stretch;
     gap:0 var(--s0);
     padding:0;
@@ -205,11 +207,6 @@ const newsDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', da
     color:var(--surface-fg);
     writing-mode:vertical-rl;
     letter-spacing:.2em;
-  }
-  .links__legal{
-    margin-inline:auto;
-    font-size:.72rem;
-    opacity:.7;
   }
 
 </style>
