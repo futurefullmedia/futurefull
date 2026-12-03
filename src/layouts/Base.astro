@@ -7,19 +7,31 @@ interface Props {
   description?: string;
   footer?: boolean;
   noindex?: boolean;
+  app?: boolean;
 }
-const { title, description = 'Futurefull makes interactive stories about better futures and the roads we take to get there.', footer = true, noindex = false } = Astro.props;
+const { title, description = 'Futurefull makes interactive stories about better futures and the roads we take to get there.', footer = true, noindex = false, app = false } = Astro.props;
 ---
 
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <title>{title}</title>
     {noindex && <meta name="robots" content="noindex, nofollow" />}
     <meta name="description" content={description} />
     <link rel="icon" href="/favicon.jpg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    {app && (
+      <>
+        <link rel="manifest" href="/pax.webmanifest" />
+        <meta name="theme-color" content="#FBCA16" />
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-title" content="PAX" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+      </>
+    )}
     <link rel="stylesheet" href="/fontawesome/css/fontawesome.min.css" />
     <link rel="stylesheet" href="/fontawesome/css/brands.min.css" />
     <link rel="stylesheet" href="/fontawesome/css/solid.min.css" />

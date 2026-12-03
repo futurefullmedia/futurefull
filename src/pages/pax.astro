@@ -7,11 +7,12 @@ import Base from '../layouts/Base.astro';
 const tabs = [
   { id: 'shots', label: 'Shots', icon: 'fas fa-video', src: '/shot/' },
   { id: 'release', label: 'Release', icon: 'fas fa-file-signature', qr: '/qr-sign.svg', qrUrl: 'futurefullstories.com/sign', open: '/sign' },
+  { id: 'schedule', label: 'Schedule', icon: 'fas fa-calendar-days', schedule: true },
   { id: 'signup', label: 'Signup', icon: 'fas fa-envelope', src: '/fob/', qr: '/qr-fob.svg', qrUrl: 'futurefullstories.com/fob' },
 ];
 ---
 
-<Base title="Futurefull · PAX" footer={false} noindex>
+<Base title="Futurefull · PAX" footer={false} noindex app>
   <div class="pax">
     <div class="pax__tabs surface-navy" role="tablist" aria-label="PAX Unplugged">
       {tabs.map((t) => (
@@ -26,6 +27,12 @@ const tabs = [
             <button type="button" data-view="qr" aria-pressed="false">QR code</button>
           </div>
         )}
+        {t.schedule && <><div class="pax__view pax__view--3" id="sched-filter" role="group" aria-label="Show">
+            <button type="button" data-filter="all" aria-pressed="true">All</button>
+            <button type="button" data-filter="team" aria-pressed="false">Team</button>
+            <button type="button" data-filter="slots" aria-pressed="false">Interviews</button>
+          </div>
+          <div class="sched" id="sched" aria-live="polite"><p class="sched__msg">Loading…</p></div></>}
         {t.src && <iframe data-src={t.src} title={t.label} allow="clipboard-write"></iframe>}
         {t.qr && (
           <div class="qr stack space-s0" hidden={!!t.src}>
@@ -49,17 +56,72 @@ const tabs = [
       p.hidden = !on;
       const f = p.querySelector('iframe');
       if (on && f && !f.src) f.src = f.dataset.src;
+      if (on && p.querySelector('#sched')) loadSchedule();
     });
     history.replaceState(null, '', `#${id}`);
   }
   tabs.forEach((t) => t.addEventListener('click', () => show(t.dataset.id)));
   // Form / QR switch inside a panel that has both.
-  document.querySelectorAll('.pax__view button').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('.pax__view:not(#sched-filter) button').forEach((b) => b.addEventListener('click', () => {
     const p = b.closest('[role=tabpanel]');
     const qr = b.dataset.view === 'qr';
-    p.querySelectorAll('.pax__view button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    p.querySelectorAll('.pax__view:not(#sched-filter) button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     p.querySelector('iframe').hidden = qr;
     p.querySelector('.qr').hidden = !qr;
+  }));
+  const tz = 'America/New_York';
+  const day = (d) => d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: tz });
+  const time = (d) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: tz });
+  let loadedAt = 0, events = [], failed = [], filter = 'all';
+  function renderSchedule() {
+    const box = document.getElementById('sched');
+    const msg = (t) => { const p = document.createElement('p'); p.className = 'sched__msg'; p.textContent = t; return p; };
+    const frag = document.createDocumentFragment();
+    if (failed.length) frag.append(msg(`Couldn’t load: ${failed.map((k) => (k === 'slots' ? 'interviews' : 'team')).join(', ')}.`));
+    const shown = events.filter((e) => filter === 'all' || e.kind === filter);
+    if (!shown.length) frag.append(msg('Nothing scheduled.'));
+    let last = '', list;
+    for (const e of shown) {
+      const start = new Date(e.start), end = new Date(e.end);
+      const label = day(e.allDay ? new Date(start.getTime() + 12 * 36e5) : start);
+      if (label !== last) {
+        last = label;
+        const h = document.createElement('h2'); h.textContent = label; frag.append(h);
+        list = document.createElement('ul'); frag.append(list);
+      }
+      const li = document.createElement('li');
+      li.dataset.kind = e.kind;
+      const when = document.createElement('span'); when.className = 'sched__when';
+      when.textContent = e.allDay ? 'All day' : end > start ? `${time(start)} – ${time(end)}` : time(start);
+      const tag = document.createElement('span'); tag.className = 'sched__tag'; tag.textContent = e.kind === 'slots' ? 'Interview' : 'Team';
+      const head = document.createElement('div'); head.className = 'sched__head'; head.append(when, tag);
+      const what = document.createElement('strong'); what.textContent = e.title;
+      li.append(head, what);
+      for (const extra of [e.address, e.blurb]) if (extra) { const x = document.createElement('span'); x.className = 'sched__extra'; x.textContent = extra; li.append(x); }
+      if (e.kind === 'slots' && /^https:\/\//.test(e.url)) {
+        const a = document.createElement('a'); a.className = 'sched__link'; a.href = e.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open booking page';
+        li.append(a);
+      }
+      list.append(li);
+    }
+    box.replaceChildren(frag);
+  }
+  async function loadSchedule() {
+    if (Date.now() - loadedAt < 60000) return;
+    try {
+      const res = await fetch('/.netlify/functions/pax-schedule');
+      if (!res.ok) throw new Error(res.status);
+      ({ events, errors: failed } = await res.json());
+      loadedAt = Date.now();
+    } catch {
+      events = []; failed = ['team', 'slots'];
+    }
+    renderSchedule();
+  }
+  document.querySelectorAll('#sched-filter button').forEach((b) => b.addEventListener('click', () => {
+    filter = b.dataset.filter;
+    document.querySelectorAll('#sched-filter button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    renderSchedule();
   }));
   show(location.hash.slice(1));
 </script>
@@ -69,7 +131,7 @@ const tabs = [
   .pax__tabs{
     order:2;
     display:grid;
-    grid-template-columns:repeat(3,1fr);
+    grid-template-columns:repeat(4,1fr);
     padding-block-end:env(safe-area-inset-bottom);
     background:var(--color-navy);
   }
@@ -97,6 +159,19 @@ const tabs = [
   [role=tabpanel] > :not(.pax__view){grid-row:2}
   [role=tabpanel] iframe{display:block;inline-size:100%;block-size:100%;border:0}
   [role=tabpanel] iframe[hidden],.qr[hidden]{display:none}
+  .sched{overflow-y:auto;padding:var(--s0) var(--s0) var(--s1);background:var(--color-cream);color:var(--color-navy)}
+  .sched h2{margin:var(--s0) 0 .4rem;font-size:var(--step-1)}
+  .sched h2:first-child{margin-block-start:0}
+  .sched ul{display:grid;gap:.5rem;margin:0;padding:0;list-style:none}
+  .sched li{display:grid;gap:.15rem;padding:.7rem .85rem;border-radius:.6rem;background:#fff}
+  .pax__view--3{grid-template-columns:repeat(3,1fr)}
+  .sched__head{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
+  .sched__tag{padding:.1em .55em;border-radius:99px;background:var(--color-navy);color:var(--color-cream);font-size:.65rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+  .sched li[data-kind=slots] .sched__tag{background:var(--color-coral);color:var(--color-navy)}
+  .sched__link{font-size:.85rem;font-weight:700;color:var(--color-navy)}
+  .sched__when{font-size:.8rem;font-weight:800;letter-spacing:.04em}
+  .sched__extra{font-size:.85rem;opacity:.8}
+  .sched__msg{margin:0;padding:var(--s1);text-align:center;font-weight:600}
   .pax__view{display:grid;grid-template-columns:1fr 1fr;border-block-end:var(--border) solid var(--color-navy)}
   .pax__view button{
     padding:.7em;

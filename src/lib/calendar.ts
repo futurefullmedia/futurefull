@@ -42,9 +42,12 @@ export async function getEvents(): Promise<CalEvent[]> {
     console.warn('[calendar] fetch failed, rendering with no events:', err);
     return [];
   }
+  return parseEvents(raw);
+}
 
+// Parses ICS text into events that haven't ended by `since`, sorted by start.
+export function parseEvents(raw: string, since = new Date()): CalEvent[] {
   const unfolded = raw.replace(/\r\n/g, '\n').replace(/\n[ \t]/g, '');
-  const now = new Date();
   const events: CalEvent[] = [];
 
   for (const block of unfolded.split('BEGIN:VEVENT').slice(1)) {
@@ -56,7 +59,7 @@ export async function getEvents(): Promise<CalEvent[]> {
     if (!f.DTSTART) continue;
     const start = parseDate(f.DTSTART);
     const end = f.DTEND ? parseDate(f.DTEND) : start;
-    if (end < now) continue;
+    if (end < since) continue;
 
     // A line like "CTA: Sign up" sets the button label and is kept out of the public blurb.
     const ctaLine = /^[ \t]*CTA:[ \t]*(.+?)[ \t]*$/im;
