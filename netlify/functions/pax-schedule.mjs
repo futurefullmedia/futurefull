@@ -36,7 +36,7 @@ export default async () => {
     .flat()
     .sort((a, b) => a.start - b.start)
     .slice(0, 100)
-    .map(({ title, start, end, allDay, address, blurb, url, kind }) => ({ title, start, end, allDay, address, blurb, url, kind }));
+    .map(({ title, start, end, allDay, address, url, kind }) => ({ title, start, end, allDay, address, url, kind }));
 
   return Response.json({ events, errors }, { headers: { 'Cache-Control': 'private, max-age=60' } });
 };

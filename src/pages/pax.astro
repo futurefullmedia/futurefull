@@ -27,12 +27,24 @@ const tabs = [
             <button type="button" data-view="qr" aria-pressed="false">QR code</button>
           </div>
         )}
-        {t.schedule && <><div class="pax__view pax__view--3" id="sched-filter" role="group" aria-label="Show">
-            <button type="button" data-filter="all" aria-pressed="true">All</button>
-            <button type="button" data-filter="team" aria-pressed="false">Team</button>
-            <button type="button" data-filter="slots" aria-pressed="false">Interviews</button>
+        {t.schedule && (
+          <div class="sched">
+            <div class="sched__bar">
+              <div class="sched__nav">
+                <button type="button" id="sched-prev" aria-label="Previous day"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>
+                <h2 id="sched-day"></h2>
+                <button type="button" id="sched-next" aria-label="Next day"><i class="fas fa-chevron-right" aria-hidden="true"></i></button>
+                <button type="button" id="sched-today" class="sched__today">Today</button>
+              </div>
+              <div class="sched__filter" id="sched-filter" role="group" aria-label="Show">
+                <button type="button" data-filter="all" aria-pressed="true">All</button>
+                <button type="button" data-filter="team" aria-pressed="false">Team</button>
+                <button type="button" data-filter="slots" aria-pressed="false">Interviews</button>
+              </div>
+            </div>
+            <div class="sched__list" id="sched" aria-live="polite"><p class="sched__msg">Loading…</p></div>
           </div>
-          <div class="sched" id="sched" aria-live="polite"><p class="sched__msg">Loading…</p></div></>}
+        )}
         {t.src && <iframe data-src={t.src} title={t.label} allow="clipboard-write"></iframe>}
         {t.qr && (
           <div class="qr stack space-s0" hidden={!!t.src}>
@@ -62,67 +74,110 @@ const tabs = [
   }
   tabs.forEach((t) => t.addEventListener('click', () => show(t.dataset.id)));
   // Form / QR switch inside a panel that has both.
-  document.querySelectorAll('.pax__view:not(#sched-filter) button').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('.pax__view button').forEach((b) => b.addEventListener('click', () => {
     const p = b.closest('[role=tabpanel]');
     const qr = b.dataset.view === 'qr';
-    p.querySelectorAll('.pax__view:not(#sched-filter) button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    p.querySelectorAll('.pax__view button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     p.querySelector('iframe').hidden = qr;
     p.querySelector('.qr').hidden = !qr;
   }));
   const tz = 'America/New_York';
-  const day = (d) => d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: tz });
+  const dayKey = (d) => d.toLocaleDateString('en-CA', { timeZone: tz });
   const time = (d) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: tz });
-  let loadedAt = 0, events = [], failed = [], filter = 'all';
-  function renderSchedule() {
-    const box = document.getElementById('sched');
-    const msg = (t) => { const p = document.createElement('p'); p.className = 'sched__msg'; p.textContent = t; return p; };
+  const shiftKey = (k, n) => new Date(new Date(`${k}T12:00:00Z`).getTime() + n * 864e5).toISOString().slice(0, 10);
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+
+  let loadedAt = 0, events = [], failed = [], filter = 'all', sel = dayKey(new Date());
+  const box = document.getElementById('sched');
+
+  // First and last Eastern day an event touches. All-day events are date-only (end is exclusive).
+  function prepare(e) {
+    const s = new Date(e.start), en = new Date(e.end);
+    if (e.allDay) { e.first = s.toISOString().slice(0, 10); e.last = new Date(en.getTime() - 864e5).toISOString().slice(0, 10); }
+    else { e.first = dayKey(s); e.last = dayKey(new Date(Math.max(s, en - 1))); }
+    if (e.last < e.first) e.last = e.first;
+    return e;
+  }
+
+  function nowLine() {
+    const li = el('li', 'sched__now');
+    li.setAttribute('aria-label', 'Now');
+    li.append(el('span', '', time(new Date())));
+    return li;
+  }
+
+  function renderSchedule(scrollToNow) {
+    const today = dayKey(new Date());
+    const label = new Date(`${sel}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+    document.getElementById('sched-day').textContent = sel === today ? `Today, ${label}` : label;
+    document.getElementById('sched-today').disabled = sel === today;
+
+    const keep = box.scrollTop;
     const frag = document.createDocumentFragment();
-    if (failed.length) frag.append(msg(`Couldn’t load: ${failed.map((k) => (k === 'slots' ? 'interviews' : 'team')).join(', ')}.`));
-    const shown = events.filter((e) => filter === 'all' || e.kind === filter);
-    if (!shown.length) frag.append(msg('Nothing scheduled.'));
-    let last = '', list;
+    if (failed.length) frag.append(el('p', 'sched__msg', `Couldn’t load: ${failed.map((k) => (k === 'slots' ? 'interviews' : 'team')).join(', ')}.`));
+
+    const shown = events
+      .filter((e) => (filter === 'all' || e.kind === filter) && e.first <= sel && sel <= e.last)
+      .sort((a, b) => (b.allDay - a.allDay) || (new Date(a.start) - new Date(b.start)));
+    if (!shown.length && sel !== today) frag.append(el('p', 'sched__msg', 'Nothing scheduled.'));
+
+    const list = el('ul', 'sched__items');
+    const now = Date.now();
+    let placed = sel !== today;
     for (const e of shown) {
       const start = new Date(e.start), end = new Date(e.end);
-      const label = day(e.allDay ? new Date(start.getTime() + 12 * 36e5) : start);
-      if (label !== last) {
-        last = label;
-        const h = document.createElement('h2'); h.textContent = label; frag.append(h);
-        list = document.createElement('ul'); frag.append(list);
-      }
-      const li = document.createElement('li');
+      if (!placed && !e.allDay && start > now) { list.append(nowLine()); placed = true; }
+      const li = el('li', 'sched__card');
       li.dataset.kind = e.kind;
-      const when = document.createElement('span'); when.className = 'sched__when';
-      when.textContent = e.allDay ? 'All day' : end > start ? `${time(start)} – ${time(end)}` : time(start);
-      const tag = document.createElement('span'); tag.className = 'sched__tag'; tag.textContent = e.kind === 'slots' ? 'Interview' : 'Team';
-      const head = document.createElement('div'); head.className = 'sched__head'; head.append(when, tag);
-      const what = document.createElement('strong'); what.textContent = e.title;
-      li.append(head, what);
-      for (const extra of [e.address, e.blurb]) if (extra) { const x = document.createElement('span'); x.className = 'sched__extra'; x.textContent = extra; li.append(x); }
+      if (!e.allDay && start <= now && now < end) li.dataset.live = '';
+      const t = el('div', 'sched__time');
+      if (e.allDay) t.append(el('span', '', 'All day'));
+      else { t.append(el('span', '', time(start))); if (end > start) t.append(el('small', '', time(end))); }
+      const body = el('div', 'sched__body');
+      body.append(el('strong', '', e.title));
+      const meta = [e.kind === 'slots' ? 'Interview' : '', e.address].filter(Boolean).join(' · ');
+      if (meta) body.append(el('span', 'sched__meta', meta));
       if (e.kind === 'slots' && /^https:\/\//.test(e.url)) {
-        const a = document.createElement('a'); a.className = 'sched__link'; a.href = e.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open booking page';
-        li.append(a);
+        const a = el('a', 'sched__link', 'Open booking page'); a.href = e.url; a.target = '_blank'; a.rel = 'noopener';
+        body.append(a);
       }
+      li.append(t, body);
       list.append(li);
     }
+    if (!placed) list.append(nowLine());
+    if (list.children.length) frag.append(list);
     box.replaceChildren(frag);
+
+    const line = box.querySelector('.sched__now');
+    if (scrollToNow && line) box.scrollTop = Math.max(0, line.offsetTop - box.clientHeight / 3);
+    else box.scrollTop = keep;
   }
+
   async function loadSchedule() {
     if (Date.now() - loadedAt < 60000) return;
     try {
       const res = await fetch('/.netlify/functions/pax-schedule');
       if (!res.ok) throw new Error(res.status);
-      ({ events, errors: failed } = await res.json());
+      const data = await res.json();
+      events = data.events.map(prepare); failed = data.errors;
       loadedAt = Date.now();
     } catch {
       events = []; failed = ['team', 'slots'];
     }
-    renderSchedule();
+    renderSchedule(sel === dayKey(new Date()));
   }
+
+  const go = (k) => { sel = k; renderSchedule(k === dayKey(new Date())); };
+  document.getElementById('sched-prev').addEventListener('click', () => go(shiftKey(sel, -1)));
+  document.getElementById('sched-next').addEventListener('click', () => go(shiftKey(sel, 1)));
+  document.getElementById('sched-today').addEventListener('click', () => go(dayKey(new Date())));
   document.querySelectorAll('#sched-filter button').forEach((b) => b.addEventListener('click', () => {
     filter = b.dataset.filter;
     document.querySelectorAll('#sched-filter button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    renderSchedule();
+    renderSchedule(false);
   }));
+  // Keep the "now" line moving while the tab is open.
+  setInterval(() => { if (!document.hidden && box.offsetParent) renderSchedule(false); }, 60000);
   show(location.hash.slice(1));
 </script>
 
@@ -136,41 +191,59 @@ const tabs = [
     background:var(--color-navy);
   }
   .pax__tabs button{
-    display:grid;
-    justify-items:center;
-    gap:.3rem;
-    padding:.7em .2em .6em;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    gap:.4rem;
+    min-inline-size:0;
+    padding:.9em .2em;
     border:0;
     border-radius:0;
     background:transparent;
     color:var(--color-cream);
     font:inherit;
-    font-size:.7rem;
+    font-size:.68rem;
     font-weight:800;
-    letter-spacing:.08em;
+    letter-spacing:.04em;
     text-transform:uppercase;
+    white-space:nowrap;
     cursor:pointer;
   }
-  .pax__tabs i{font-size:1.25rem}
+  .pax__tabs i{font-size:1rem}
   .pax__tabs button[aria-selected="true"]{background:var(--color-sun);color:var(--color-navy)}
   .pax__tabs button:focus-visible{outline:3px solid var(--color-coral);outline-offset:-3px}
+  @media (max-width:21rem){.pax__tabs span{display:none}}
   [role=tabpanel]{display:grid;grid-template-rows:auto minmax(0,1fr);min-block-size:0}
   [role=tabpanel][hidden]{display:none}
   [role=tabpanel] > :not(.pax__view){grid-row:2}
   [role=tabpanel] iframe{display:block;inline-size:100%;block-size:100%;border:0}
   [role=tabpanel] iframe[hidden],.qr[hidden]{display:none}
-  .sched{overflow-y:auto;padding:var(--s0) var(--s0) var(--s1);background:var(--color-cream);color:var(--color-navy)}
-  .sched h2{margin:var(--s0) 0 .4rem;font-size:var(--step-1)}
-  .sched h2:first-child{margin-block-start:0}
-  .sched ul{display:grid;gap:.5rem;margin:0;padding:0;list-style:none}
-  .sched li{display:grid;gap:.15rem;padding:.7rem .85rem;border-radius:.6rem;background:#fff}
-  .pax__view--3{grid-template-columns:repeat(3,1fr)}
-  .sched__head{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
-  .sched__tag{padding:.1em .55em;border-radius:99px;background:var(--color-navy);color:var(--color-cream);font-size:.65rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
-  .sched li[data-kind=slots] .sched__tag{background:var(--color-coral);color:var(--color-navy)}
-  .sched__link{font-size:.85rem;font-weight:700;color:var(--color-navy)}
-  .sched__when{font-size:.8rem;font-weight:800;letter-spacing:.04em}
-  .sched__extra{font-size:.85rem;opacity:.8}
+  .sched{display:grid;grid-template-rows:auto minmax(0,1fr);min-block-size:0;background:#fff;color:var(--color-navy)}
+  .sched__bar{display:grid;gap:.5rem;padding:.6rem var(--s0) .5rem;border-block-end:1px solid color-mix(in srgb,var(--color-navy) 10%,transparent)}
+  .sched__nav{display:flex;align-items:center;gap:.25rem}
+  .sched__nav h2{flex:1;margin:0;font-size:1.05rem;text-align:center;text-transform:none;letter-spacing:0}
+  .sched__nav button{display:grid;place-items:center;inline-size:2.4rem;block-size:2.4rem;padding:0;border:0;border-radius:99px;background:transparent;color:var(--color-navy);font:inherit;cursor:pointer}
+  .sched__nav button:active{background:color-mix(in srgb,var(--color-navy) 10%,transparent)}
+  .sched__nav .sched__today{inline-size:auto;padding-inline:.8rem;font-size:.75rem;font-weight:800;background:color-mix(in srgb,var(--color-navy) 8%,transparent)}
+  .sched__nav .sched__today:disabled{opacity:.35;cursor:default}
+  .sched__filter{display:flex;gap:.4rem}
+  .sched__filter button{padding:.35em .85em;border:0;border-radius:99px;background:color-mix(in srgb,var(--color-navy) 7%,transparent);color:var(--color-navy);font:inherit;font-size:.75rem;font-weight:700;cursor:pointer}
+  .sched__filter button[aria-pressed="true"]{background:var(--color-navy);color:var(--color-cream)}
+  .sched__list{position:relative;overflow-y:auto;padding:var(--s0)}
+  .sched__items{display:grid;gap:.5rem;margin:0;padding:0;list-style:none}
+  .sched__card{display:grid;grid-template-columns:4.6rem 1fr;gap:.75rem;padding:.7rem .85rem;border-radius:.75rem;background:color-mix(in srgb,var(--color-navy) 7%,#fff)}
+  .sched__card[data-kind=slots]{background:color-mix(in srgb,var(--color-coral) 16%,#fff)}
+  .sched__card[data-live]{box-shadow:inset .25rem 0 0 var(--color-coral)}
+  .sched__time{display:grid;align-content:start;font-size:.8rem;font-weight:800;line-height:1.25}
+  .sched__time small{font-size:.72rem;font-weight:600;opacity:.65}
+  .sched__body{display:grid;gap:.1rem;min-inline-size:0}
+  .sched__body strong{font-size:.95rem;line-height:1.25}
+  .sched__meta{font-size:.8rem;opacity:.7}
+  .sched__link{font-size:.8rem;font-weight:700;color:var(--color-navy)}
+  .sched__now{position:relative;display:flex;align-items:center;block-size:1rem;color:var(--color-coral);font-size:.7rem;font-weight:800}
+  .sched__now::before{content:"";inline-size:.6rem;block-size:.6rem;margin-inline-start:-.2rem;border-radius:99px;background:currentColor}
+  .sched__now::after{content:"";flex:1;block-size:2px;background:currentColor}
+  .sched__now span{order:3;margin-inline-start:.4rem}
   .sched__msg{margin:0;padding:var(--s1);text-align:center;font-weight:600}
   .pax__view{display:grid;grid-template-columns:1fr 1fr;border-block-end:var(--border) solid var(--color-navy)}
   .pax__view button{
