@@ -6,8 +6,9 @@ interface Props {
   title: string;
   description?: string;
   footer?: boolean;
+  noindex?: boolean;
 }
-const { title, description = 'Futurefull makes interactive stories about better futures and the roads we take to get there.', footer = true } = Astro.props;
+const { title, description = 'Futurefull makes interactive stories about better futures and the roads we take to get there.', footer = true, noindex = false } = Astro.props;
 ---
 
 <!doctype html>
@@ -16,6 +17,7 @@ const { title, description = 'Futurefull makes interactive stories about better 
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>{title}</title>
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
     <meta name="description" content={description} />
     <link rel="icon" href="/favicon.jpg" />
     <link rel="stylesheet" href="/fontawesome/css/fontawesome.min.css" />

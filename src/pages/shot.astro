@@ -1,0 +1,113 @@
+---
+import Base from '../layouts/Base.astro';
+
+// Shot Minder: a one-screen phone front end for the "Shot Minder" Google Form. It posts to the form's
+// own formResponse endpoint, so answers land in the same response sheet. Unlisted (noindex), not linked.
+const form = 'https://docs.google.com/forms/d/e/1FAIpQLSeaipx1uKa84ICoydhxNQ4z8hEA3QJpEr9Cxz07A4GDt5Sdyw/formResponse';
+const shooters = ['Dain', 'Troi', 'Aetherius'];
+const types = ['Interview', 'Candid', 'B-Roll'];
+---
+
+<Base title="Shot Minder" footer={false} noindex>
+  <main class="shot surface-sun">
+    <form id="shot" class="stack space-s-1" data-action={form} autocomplete="off">
+      <h1 class="shot__title">Shot Minder</h1>
+
+      <fieldset class="seg">
+        <legend class="eyebrow">Shooter</legend>
+        {shooters.map((s) => <label><input type="radio" name="entry.1218749673" value={s} required /><span>{s}</span></label>)}
+      </fieldset>
+
+      <fieldset class="seg">
+        <legend class="eyebrow">Type</legend>
+        {types.map((t) => <label><input type="radio" name="entry.1666460873" value={t} required /><span>{t}</span></label>)}
+      </fieldset>
+
+      <label class="field"><span class="eyebrow">Subject</span>
+        <input class="input" name="entry.1688344061" required autocapitalize="words" enterkeyhint="next" />
+      </label>
+      <label class="field"><span class="eyebrow">Handle / contact</span>
+        <input class="input" name="entry.1327396106" required autocapitalize="none" enterkeyhint="next" />
+      </label>
+      <label class="field"><span class="eyebrow">Notes</span>
+        <textarea class="input" name="entry.2140301494" rows="2"></textarea>
+      </label>
+
+      <button class="btn" data-variant="accent" type="submit">Log shot</button>
+      <p class="shot__status" id="status" role="status" aria-live="polite"></p>
+    </form>
+  </main>
+</Base>
+
+<script is:inline>
+  const form = document.getElementById('shot');
+  const status = document.getElementById('status');
+  const url = form.dataset.action;
+  const KEY = 'shot-queue';
+  const queue = () => JSON.parse(localStorage.getItem(KEY) || '[]');
+  const save = (q) => localStorage.setItem(KEY, JSON.stringify(q));
+  const say = (t) => { status.textContent = t; };
+  const post = (body) => fetch(url, { method: 'POST', mode: 'no-cors', body: new URLSearchParams(body) });
+
+  // Entries that couldn't send (no signal) wait in localStorage and go out on the next try.
+  async function flush() {
+    let q = queue();
+    while (q.length) {
+      try { await post(q[0]); q.shift(); save(q); } catch { break; }
+    }
+    return queue().length;
+  }
+
+  // Remember the shooter on this phone.
+  const shooter = localStorage.getItem('shot-shooter');
+  if (shooter) form.querySelector(`[name="entry.1218749673"][value="${shooter}"]`)?.click();
+  form.addEventListener('change', (e) => {
+    if (e.target.name === 'entry.1218749673') localStorage.setItem('shot-shooter', e.target.value);
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const entry = Object.fromEntries(new FormData(form));
+    save([...queue(), entry]);
+    // Shooter and type stay for the next shot; the rest clear.
+    form.querySelectorAll('input.input, textarea').forEach((el) => { el.value = ''; });
+    const left = await flush();
+    say(left ? `Saved on this phone, ${left} waiting for signal` : 'Logged ✓');
+    form.querySelector('[name="entry.1688344061"]').focus();
+  });
+
+  window.addEventListener('online', flush);
+  flush();
+</script>
+
+<style>
+  .shot{
+    min-block-size:100dvh;
+    padding:var(--s0) var(--s0) calc(var(--s0) + env(safe-area-inset-bottom));
+    display:grid;
+    align-content:start;
+  }
+  .shot form{max-inline-size:28rem;inline-size:100%;margin-inline:auto}
+  .shot__title{font-size:var(--step-2);line-height:1}
+  .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem;border:0;margin:0;padding:0}
+  .seg legend{padding:0;margin-block-end:.3rem}
+  .seg label{display:block}
+  .seg input{position:absolute;opacity:0;pointer-events:none}
+  .seg span{
+    display:block;
+    padding:.85em .2em;
+    border:var(--border) solid var(--color-navy);
+    border-radius:var(--radius-s);
+    background:var(--color-white);
+    color:var(--color-navy);
+    font-weight:800;
+    font-size:.85rem;
+    text-align:center;
+  }
+  .seg input:checked + span{background:var(--color-navy);color:var(--color-sun)}
+  .seg input:focus-visible + span{outline:3px solid var(--color-coral);outline-offset:2px}
+  .field{display:grid;gap:.25rem}
+  .shot .input{inline-size:100%;font-size:16px}
+  .shot .btn{inline-size:100%;text-align:center}
+  .shot__status{min-block-size:1.4em;margin:0;text-align:center;font-weight:800}
+</style>

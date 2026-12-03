@@ -1,0 +1,118 @@
+---
+import Base from '../layouts/Base.astro';
+
+// Team hub for PAX Unplugged 2026. Unlisted. Release shows the /sign QR code to scan; the other tabs load
+// their page in a frame on first open.
+// Deep-link with #release, #shots, #signup.
+const tabs = [
+  { id: 'shots', label: 'Shots', icon: 'fas fa-video', src: '/shot/' },
+  { id: 'release', label: 'Release', icon: 'fas fa-file-signature', qr: '/qr-sign.svg', qrUrl: 'futurefullstories.com/sign', open: '/sign' },
+  { id: 'signup', label: 'Signup', icon: 'fas fa-envelope', src: '/fob/', qr: '/qr-fob.svg', qrUrl: 'futurefullstories.com/fob' },
+];
+---
+
+<Base title="Futurefull · PAX" footer={false} noindex>
+  <div class="pax">
+    <div class="pax__tabs surface-navy" role="tablist" aria-label="PAX Unplugged">
+      {tabs.map((t) => (
+        <button role="tab" type="button" id={`tab-${t.id}`} aria-controls={`panel-${t.id}`} aria-selected="false" data-id={t.id}><i class={t.icon} aria-hidden="true"></i><span>{t.label}</span></button>
+      ))}
+    </div>
+    {tabs.map((t) => (
+      <section role="tabpanel" id={`panel-${t.id}`} aria-labelledby={`tab-${t.id}`} hidden>
+        {t.src && t.qr && (
+          <div class="pax__view" role="group" aria-label="Show">
+            <button type="button" data-view="form" aria-pressed="true">Form</button>
+            <button type="button" data-view="qr" aria-pressed="false">QR code</button>
+          </div>
+        )}
+        {t.src && <iframe data-src={t.src} title={t.label} allow="clipboard-write"></iframe>}
+        {t.qr && (
+          <div class="qr stack space-s0" hidden={!!t.src}>
+            <img src={t.qr} width="1200" height="1200" alt={`QR code for ${t.qrUrl}`} />
+            <p class="qr__url">{t.qrUrl}</p>
+            {t.open && <a class="btn" data-variant="accent" href={t.open}>Open the form</a>}
+          </div>
+        )}
+      </section>
+    ))}
+  </div>
+</Base>
+
+<script is:inline>
+  const tabs = [...document.querySelectorAll('[role=tab]')];
+  function show(id) {
+    if (!tabs.some((t) => t.dataset.id === id)) id = tabs[0].dataset.id;
+    tabs.forEach((t) => t.setAttribute('aria-selected', String(t.dataset.id === id)));
+    document.querySelectorAll('[role=tabpanel]').forEach((p) => {
+      const on = p.id === `panel-${id}`;
+      p.hidden = !on;
+      const f = p.querySelector('iframe');
+      if (on && f && !f.src) f.src = f.dataset.src;
+    });
+    history.replaceState(null, '', `#${id}`);
+  }
+  tabs.forEach((t) => t.addEventListener('click', () => show(t.dataset.id)));
+  // Form / QR switch inside a panel that has both.
+  document.querySelectorAll('.pax__view button').forEach((b) => b.addEventListener('click', () => {
+    const p = b.closest('[role=tabpanel]');
+    const qr = b.dataset.view === 'qr';
+    p.querySelectorAll('.pax__view button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    p.querySelector('iframe').hidden = qr;
+    p.querySelector('.qr').hidden = !qr;
+  }));
+  show(location.hash.slice(1));
+</script>
+
+<style>
+  .pax{display:grid;grid-template-rows:minmax(0,1fr) auto;block-size:100dvh;background:var(--color-sun)}
+  .pax__tabs{
+    order:2;
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    padding-block-end:env(safe-area-inset-bottom);
+    background:var(--color-navy);
+  }
+  .pax__tabs button{
+    display:grid;
+    justify-items:center;
+    gap:.3rem;
+    padding:.7em .2em .6em;
+    border:0;
+    border-radius:0;
+    background:transparent;
+    color:var(--color-cream);
+    font:inherit;
+    font-size:.7rem;
+    font-weight:800;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    cursor:pointer;
+  }
+  .pax__tabs i{font-size:1.25rem}
+  .pax__tabs button[aria-selected="true"]{background:var(--color-sun);color:var(--color-navy)}
+  .pax__tabs button:focus-visible{outline:3px solid var(--color-coral);outline-offset:-3px}
+  [role=tabpanel]{display:grid;grid-template-rows:auto minmax(0,1fr);min-block-size:0}
+  [role=tabpanel][hidden]{display:none}
+  [role=tabpanel] > :not(.pax__view){grid-row:2}
+  [role=tabpanel] iframe{display:block;inline-size:100%;block-size:100%;border:0}
+  [role=tabpanel] iframe[hidden],.qr[hidden]{display:none}
+  .pax__view{display:grid;grid-template-columns:1fr 1fr;border-block-end:var(--border) solid var(--color-navy)}
+  .pax__view button{
+    padding:.7em;
+    border:0;
+    border-radius:0;
+    background:transparent;
+    color:var(--color-navy);
+    font:inherit;
+    font-size:.75rem;
+    font-weight:800;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    cursor:pointer;
+  }
+  .pax__view button[aria-pressed="true"]{background:var(--color-navy);color:var(--color-sun)}
+  .qr{display:grid;justify-items:center;align-content:center;padding:var(--s0);text-align:center}
+  .qr img{inline-size:min(100%,22rem,calc(100dvh - 18rem));block-size:auto}
+  .qr__url{margin:0;font-weight:800;font-size:1.1rem}
+</style>

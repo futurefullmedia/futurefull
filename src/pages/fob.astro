@@ -26,6 +26,11 @@ import Logo from '../components/Logo.astro';
   </main>
 </Base>
 
+<script is:inline>
+  // Inside the /pax tab frame, open Buttondown's confirmation in a new tab (it can't be framed).
+  if (window.self !== window.top) document.querySelector('form').target = '_blank';
+</script>
+
 <style>
   .join{
     min-block-size:calc(100dvh - 40px);
