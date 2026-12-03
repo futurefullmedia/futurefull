@@ -11,6 +11,9 @@ h1,h2{
   font-family:var(--font-display);
   font-weight:900;
   font-variation-settings:"DNST" var(--dnst);
+  font-synthesis:none;
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
   line-height:.95;
   text-transform:uppercase;
   text-wrap:balance;

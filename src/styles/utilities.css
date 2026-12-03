@@ -52,6 +52,9 @@
   font-family:var(--font-display);
   font-weight:900;
   font-variation-settings:"DNST" var(--dnst);
+  font-synthesis:none;
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
   text-transform:uppercase;
 }
 /* Set directly (not via a variable) so it also works on a span inside a heading */

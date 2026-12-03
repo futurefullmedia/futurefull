@@ -5,10 +5,10 @@ import Base from '../layouts/Base.astro';
 // their page in a frame on first open.
 // Deep-link with #release, #shots, #signup.
 const tabs = [
-  { id: 'shots', label: 'Shots', icon: 'fas fa-video', src: '/shot/' },
-  { id: 'release', label: 'Release', icon: 'fas fa-file-signature', qr: '/qr-sign.svg', qrUrl: 'futurefullstories.com/sign', open: '/sign' },
-  { id: 'schedule', label: 'Schedule', icon: 'fas fa-calendar-days', schedule: true },
   { id: 'signup', label: 'Signup', icon: 'fas fa-envelope', src: '/fob/', qr: '/qr-fob.svg', qrUrl: 'futurefullstories.com/fob' },
+  { id: 'schedule', label: 'Schedule', icon: 'fas fa-calendar-days', schedule: true },
+  { id: 'release', label: 'Release', icon: 'fas fa-file-signature', qr: '/qr-sign.svg', qrUrl: 'futurefullstories.com/sign', open: '/sign' },
+  { id: 'shots', label: 'Shots', icon: 'fas fa-video', src: '/shot/' },
 ];
 ---
 
@@ -84,17 +84,20 @@ const tabs = [
   const tz = 'America/New_York';
   const dayKey = (d) => d.toLocaleDateString('en-CA', { timeZone: tz });
   const time = (d) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: tz });
+  const open = (k) => [4, 5, 6, 0].includes(new Date(`${k}T12:00:00Z`).getUTCDay());
+  const nextOpen = (k, n) => { do k = shiftKey(k, n); while (!open(k)); return k; };
   const shiftKey = (k, n) => new Date(new Date(`${k}T12:00:00Z`).getTime() + n * 864e5).toISOString().slice(0, 10);
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
 
   let loadedAt = 0, events = [], failed = [], filter = 'all', sel = dayKey(new Date());
+  if (!open(sel)) sel = nextOpen(sel, 1);
   const box = document.getElementById('sched');
 
-  // First and last Eastern day an event touches. All-day events are date-only (end is exclusive).
+  // First and last Eastern day an event touches.
   function prepare(e) {
     const s = new Date(e.start), en = new Date(e.end);
-    if (e.allDay) { e.first = s.toISOString().slice(0, 10); e.last = new Date(en.getTime() - 864e5).toISOString().slice(0, 10); }
-    else { e.first = dayKey(s); e.last = dayKey(new Date(Math.max(s, en - 1))); }
+    e.first = dayKey(s);
+    e.last = dayKey(new Date(Math.max(s, en - 1)));
     if (e.last < e.first) e.last = e.first;
     return e;
   }
@@ -118,7 +121,7 @@ const tabs = [
 
     const shown = events
       .filter((e) => (filter === 'all' || e.kind === filter) && e.first <= sel && sel <= e.last)
-      .sort((a, b) => (b.allDay - a.allDay) || (new Date(a.start) - new Date(b.start)));
+      .sort((a, b) => new Date(a.start) - new Date(b.start));
     if (!shown.length && sel !== today) frag.append(el('p', 'sched__msg', 'Nothing scheduled.'));
 
     const list = el('ul', 'sched__items');
@@ -126,13 +129,13 @@ const tabs = [
     let placed = sel !== today;
     for (const e of shown) {
       const start = new Date(e.start), end = new Date(e.end);
-      if (!placed && !e.allDay && start > now) { list.append(nowLine()); placed = true; }
+      if (!placed && start > now) { list.append(nowLine()); placed = true; }
       const li = el('li', 'sched__card');
       li.dataset.kind = e.kind;
-      if (!e.allDay && start <= now && now < end) li.dataset.live = '';
+      if (start <= now && now < end) li.dataset.live = '';
       const t = el('div', 'sched__time');
-      if (e.allDay) t.append(el('span', '', 'All day'));
-      else { t.append(el('span', '', time(start))); if (end > start) t.append(el('small', '', time(end))); }
+      t.append(el('span', '', time(start)));
+      if (end > start) t.append(el('small', '', time(end)));
       const body = el('div', 'sched__body');
       body.append(el('strong', '', e.title));
       const meta = [e.kind === 'slots' ? 'Interview' : '', e.address].filter(Boolean).join(' · ');
@@ -168,9 +171,9 @@ const tabs = [
   }
 
   const go = (k) => { sel = k; renderSchedule(k === dayKey(new Date())); };
-  document.getElementById('sched-prev').addEventListener('click', () => go(shiftKey(sel, -1)));
-  document.getElementById('sched-next').addEventListener('click', () => go(shiftKey(sel, 1)));
-  document.getElementById('sched-today').addEventListener('click', () => go(dayKey(new Date())));
+  document.getElementById('sched-prev').addEventListener('click', () => go(nextOpen(sel, -1)));
+  document.getElementById('sched-next').addEventListener('click', () => go(nextOpen(sel, 1)));
+  document.getElementById('sched-today').addEventListener('click', () => go(open(dayKey(new Date())) ? dayKey(new Date()) : nextOpen(dayKey(new Date()), 1)));
   document.querySelectorAll('#sched-filter button').forEach((b) => b.addEventListener('click', () => {
     filter = b.dataset.filter;
     document.querySelectorAll('#sched-filter button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
@@ -181,7 +184,7 @@ const tabs = [
   show(location.hash.slice(1));
 </script>
 
-<style>
+<style is:global>
   .pax{display:grid;grid-template-rows:minmax(0,1fr) auto;block-size:100dvh;background:var(--color-sun)}
   .pax__tabs{
     order:2;
@@ -191,28 +194,24 @@ const tabs = [
     background:var(--color-navy);
   }
   .pax__tabs button{
-    display:flex;
-    justify-content:center;
-    align-items:center;
-    gap:.4rem;
-    min-inline-size:0;
-    padding:.9em .2em;
+    display:grid;
+    justify-items:center;
+    gap:.3rem;
+    padding:.7em .2em .6em;
     border:0;
     border-radius:0;
     background:transparent;
     color:var(--color-cream);
     font:inherit;
-    font-size:.68rem;
+    font-size:.7rem;
     font-weight:800;
-    letter-spacing:.04em;
+    letter-spacing:.08em;
     text-transform:uppercase;
-    white-space:nowrap;
     cursor:pointer;
   }
-  .pax__tabs i{font-size:1rem}
+  .pax__tabs i{font-size:1.25rem}
   .pax__tabs button[aria-selected="true"]{background:var(--color-sun);color:var(--color-navy)}
   .pax__tabs button:focus-visible{outline:3px solid var(--color-coral);outline-offset:-3px}
-  @media (max-width:21rem){.pax__tabs span{display:none}}
   [role=tabpanel]{display:grid;grid-template-rows:auto minmax(0,1fr);min-block-size:0}
   [role=tabpanel][hidden]{display:none}
   [role=tabpanel] > :not(.pax__view){grid-row:2}
@@ -221,7 +220,7 @@ const tabs = [
   .sched{display:grid;grid-template-rows:auto minmax(0,1fr);min-block-size:0;background:#fff;color:var(--color-navy)}
   .sched__bar{display:grid;gap:.5rem;padding:.6rem var(--s0) .5rem;border-block-end:1px solid color-mix(in srgb,var(--color-navy) 10%,transparent)}
   .sched__nav{display:flex;align-items:center;gap:.25rem}
-  .sched__nav h2{flex:1;margin:0;font-size:1.05rem;text-align:center;text-transform:none;letter-spacing:0}
+  .sched__nav h2{flex:1;margin:0;font-family:var(--font-body);font-variation-settings:normal;font-weight:800;font-size:1.05rem;line-height:1.2;text-align:center;text-transform:none;letter-spacing:0}
   .sched__nav button{display:grid;place-items:center;inline-size:2.4rem;block-size:2.4rem;padding:0;border:0;border-radius:99px;background:transparent;color:var(--color-navy);font:inherit;cursor:pointer}
   .sched__nav button:active{background:color-mix(in srgb,var(--color-navy) 10%,transparent)}
   .sched__nav .sched__today{inline-size:auto;padding-inline:.8rem;font-size:.75rem;font-weight:800;background:color-mix(in srgb,var(--color-navy) 8%,transparent)}
@@ -232,7 +231,7 @@ const tabs = [
   .sched__list{position:relative;overflow-y:auto;padding:var(--s0)}
   .sched__items{display:grid;gap:.5rem;margin:0;padding:0;list-style:none}
   .sched__card{display:grid;grid-template-columns:4.6rem 1fr;gap:.75rem;padding:.7rem .85rem;border-radius:.75rem;background:color-mix(in srgb,var(--color-navy) 7%,#fff)}
-  .sched__card[data-kind=slots]{background:color-mix(in srgb,var(--color-coral) 16%,#fff)}
+  .sched__card[data-kind=slots]{background:color-mix(in srgb,var(--color-coral) 24%,#fff)}
   .sched__card[data-live]{box-shadow:inset .25rem 0 0 var(--color-coral)}
   .sched__time{display:grid;align-content:start;font-size:.8rem;font-weight:800;line-height:1.25}
   .sched__time small{font-size:.72rem;font-weight:600;opacity:.65}

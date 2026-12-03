@@ -34,9 +34,10 @@ export default async () => {
 
   const events = batches
     .flat()
+    .filter((e) => !e.allDay)
     .sort((a, b) => a.start - b.start)
     .slice(0, 100)
-    .map(({ title, start, end, allDay, address, url, kind }) => ({ title, start, end, allDay, address, url, kind }));
+    .map(({ title, start, end, address, url, kind }) => ({ title, start, end, address, url, kind }));
 
   return Response.json({ events, errors }, { headers: { 'Cache-Control': 'private, max-age=60' } });
 };
