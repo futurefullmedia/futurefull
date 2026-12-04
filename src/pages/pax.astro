@@ -100,6 +100,7 @@ const tabs = [
   const shiftKey = (k, n) => new Date(new Date(`${k}T12:00:00Z`).getTime() + n * 864e5).toISOString().slice(0, 10);
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
 
+  const opened = new Set();
   let loadedAt = 0, events = [], failed = [], filter = 'all', sel = dayKey(new Date());
   if (!open(sel)) sel = nextOpen(sel, 1);
   const box = document.getElementById('sched');
@@ -154,6 +155,19 @@ const tabs = [
       if (e.kind === 'slots' && /^https:\/\//.test(e.url)) {
         const a = el('a', 'sched__link', 'Open booking page'); a.href = e.url; a.target = '_blank'; a.rel = 'noopener';
         body.append(a);
+      }
+      const d = e.desc;
+      if (d && (d.fields.length || d.about)) {
+        const key = `${e.start}|${e.title}`;
+        const more = el('details', 'sched__more');
+        more.open = opened.has(key);
+        more.addEventListener('toggle', () => { more.open ? opened.add(key) : opened.delete(key); });
+        more.append(el('summary', '', 'Details'));
+        const dl = el('dl');
+        for (const f of d.fields) dl.append(el('dt', '', f.label), el('dd', '', f.value));
+        more.append(dl);
+        if (d.about) more.append(el('p', 'sched__about', d.about));
+        body.append(more);
       }
       li.append(t, body);
       list.append(li);
@@ -263,6 +277,15 @@ const tabs = [
   .sched__body strong{font-size:.95rem;line-height:1.25}
   .sched__meta{font-size:.8rem;opacity:.7}
   .sched__link{font-size:.8rem;font-weight:700;color:var(--color-navy)}
+  .sched__more{margin-block-start:.3rem;font-size:.85rem}
+  .sched__more summary{cursor:pointer;font-weight:800;font-size:.8rem;list-style:none}
+  .sched__more summary::-webkit-details-marker{display:none}
+  .sched__more summary::after{content:"▾";margin-inline-start:.35rem}
+  .sched__more[open] summary::after{content:"▴"}
+  .sched__more dl{display:grid;gap:.5rem;margin:.5rem 0 0}
+  .sched__more dt{font-size:.68rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.6}
+  .sched__more dd{margin:0;white-space:pre-line;overflow-wrap:anywhere}
+  .sched__about{margin:.6rem 0 0;padding-block-start:.6rem;border-block-start:1px solid color-mix(in srgb,var(--color-navy) 12%,transparent);white-space:pre-line;opacity:.8}
   .sched__now{position:relative;display:flex;align-items:center;block-size:1rem;color:var(--color-coral);font-size:.7rem;font-weight:800}
   .sched__now::before{content:"";inline-size:.6rem;block-size:.6rem;margin-inline-start:-.2rem;border-radius:99px;background:currentColor}
   .sched__now::after{content:"";flex:1;block-size:2px;background:currentColor}

@@ -23,7 +23,11 @@ export default async () => {
       try {
         const res = await fetch(process.env[env]);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return parseEvents(await res.text(), since).map((e) => ({ ...e, kind }));
+        return parseEvents(await res.text(), since).map((e) => ({
+          ...e,
+          // Booked appointments land on the team calendar with the booker's answers in the description.
+          kind: kind === 'slots' || e.desc.fields.some((f) => /^booked by$/i.test(f.label)) ? 'slots' : kind,
+        }));
       } catch (err) {
         console.error(`[pax-schedule] ${env} failed:`, err);
         errors.push(kind);
@@ -35,9 +39,10 @@ export default async () => {
   const events = batches
     .flat()
     .filter((e) => !e.allDay)
+    .filter((e, i, all) => all.findIndex((o) => o.kind === e.kind && o.title === e.title && +o.start === +e.start) === i)
     .sort((a, b) => a.start - b.start)
     .slice(0, 100)
-    .map(({ title, start, end, address, url, kind }) => ({ title, start, end, address, url, kind }));
+    .map(({ title, start, end, address, url, kind, desc }) => ({ title, start, end, address, url, kind, desc: kind === 'slots' ? desc : undefined }));
 
   return Response.json({ events, errors }, { headers: { 'Cache-Control': 'private, max-age=60' } });
 };

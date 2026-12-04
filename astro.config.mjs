@@ -5,6 +5,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 // Dev only: serves /.netlify/functions/pax-schedule by running the real function against copies of the private
 // iCal feeds (URLs from .env) cached in node_modules/.cache/pax-ics. Add ?refresh to the function URL to re-pull.
 // Sample interview slots (Eastern, UTC-5) for today and the next three days, used while the real feed is empty.
+const mockDesc = '<b>Booked by</b>\\nJordan Lee\\njordan@example.com\\n<br><b>Preferred Guest</b>\\nSam and Kristin\\n<br><b>Topic for Interview</b>\\nHow tabletop games help with anxiety.\\n<br><p>Book a 20-minute media interview at PAX Unplugged 2026.</p><p>Please include your outlet and topics of interest.<br><br>Sam is UNAVAILABLE: SUNDAY 12-2</p>';
 const mockSlots = () => {
   const pad = (n) => String(n).padStart(2, '0');
   const events = [];
@@ -14,7 +15,7 @@ const mockSlots = () => {
       const start = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), h + 5, m));
       const end = new Date(start.getTime() + 30 * 6e4);
       const f = (x) => `${x.getUTCFullYear()}${pad(x.getUTCMonth() + 1)}${pad(x.getUTCDate())}T${pad(x.getUTCHours())}${pad(x.getUTCMinutes())}00Z`;
-      events.push(`BEGIN:VEVENT\nSUMMARY:Interview slot (mock)\nDTSTART:${f(start)}\nDTEND:${f(end)}\nURL:https://calendar.google.com/calendar/appointments/schedules/mock\nEND:VEVENT`);
+      events.push(`BEGIN:VEVENT\nSUMMARY:Interview slot (mock)\nDTSTART:${f(start)}\nDTEND:${f(end)}\nURL:https://calendar.google.com/calendar/appointments/schedules/mock${d === 0 && h === 10 ? `\nDESCRIPTION:${mockDesc}` : ''}\nEND:VEVENT`);
     }
   }
   return `BEGIN:VCALENDAR\n${events.join('\n')}\nEND:VCALENDAR`;

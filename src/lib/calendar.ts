@@ -4,6 +4,28 @@
 const ICS_URL =
   'https://calendar.google.com/calendar/ical/c_9d63b2492883784bf5876fcf42579d329451daa53a06314fabb8a7e1f59031d1%40group.calendar.google.com/public/basic.ics';
 
+export type Described = { fields: { label: string; value: string }[]; about: string };
+
+const plain = (s: string) =>
+  s.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, '&').trim();
+
+// Google booking descriptions: "<b>Label</b>" lines each followed by their value lines up to a blank line
+// (the booker's answers), then the schedule's own text. Input has <br> and </p> already turned into newlines.
+export function describe(raw: string): Described {
+  const fields: Described['fields'] = [];
+  const about: string[] = [];
+  let cur: Described['fields'][number] | null = null;
+  for (const line of raw.split('\n')) {
+    const label = line.match(/^\s*<b>(.+?)<\/b>\s*$/i)?.[1];
+    const text = plain(line);
+    if (label) { cur = { label: plain(label), value: '' }; fields.push(cur); }
+    else if (!text) cur = null;
+    else if (cur) cur.value += (cur.value ? '\n' : '') + text;
+    else about.push(text);
+  }
+  return { fields: fields.filter((f) => f.value), about: about.join('\n') };
+}
+
 export type CalEvent = {
   title: string;
   start: Date;
@@ -15,6 +37,7 @@ export type CalEvent = {
   lfg: boolean; // title tagged [LFG]: the artist-development track (Looking For Group)
   url: string;
   blurb: string;
+  desc: Described; // description split into bold-labelled fields and free text (used by the private PAX schedule)
   cta: string; // button label from a "CTA: …" line in the description; empty = default (RSVP / Join)
 };
 
@@ -71,6 +94,7 @@ export function parseEvents(raw: string, since = new Date()): CalEvent[] {
     events.push({
       title: (f.SUMMARY ?? '').replace(/^\[\w+\]\s*/, ''),
       cta,
+      desc: describe(description),
       allDay: /^\d{8}$/.test(f.DTSTART),
       lfg: /^\[lfg\]/i.test(f.SUMMARY ?? ''),
       start,
