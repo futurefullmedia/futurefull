@@ -1,6 +1,12 @@
 ---
 import Base from '../layouts/Base.astro';
 import Logo from '../components/Logo.astro';
+const socials = [
+  { href: 'https://www.instagram.com/futurefullstories', label: 'Instagram', icon: 'fab fa-instagram' },
+  { href: 'https://www.threads.com/@futurefullstories', label: 'Threads', icon: 'fab fa-threads' },
+  { href: 'https://bsky.app/profile/futurefullstories.com', label: 'Bluesky', icon: 'fab fa-bluesky' },
+  { href: 'mailto:hello@futurefullstories.com', label: 'Email', icon: 'fas fa-envelope' },
+];
 ---
 
 <Base title="Futurefull · Join" description="Join the Futurefull mailing list." footer={false}>
@@ -8,6 +14,11 @@ import Logo from '../components/Logo.astro';
   <main class="join region surface-sun text-center">
     <div class="wrap stack space-s2">
       <a href="/" aria-label="Futurefull"><Logo className="join__logo" /></a>
+      <ul class="cluster join__social space-s1 justify-center" role="list">
+        {socials.map((l) => (
+          <li><a href={l.href} aria-label={l.label}><i class={l.icon}></i></a></li>
+        ))}
+      </ul>
       <h1 class="center" style="--measure:12ch"><span class="density-light">Be part of what happens</span> next</h1>
       <p>The occasional update on art, stories, and play, and the future. No spam.</p>
       <!-- Posts in this tab (no popup: people arrive here from a QR code on a phone). Buttondown shows its own
@@ -27,8 +38,8 @@ import Logo from '../components/Logo.astro';
 </Base>
 
 <script is:inline>
-  // Inside the /pax tab frame, open Buttondown's confirmation in a new tab (it can't be framed).
-  if (window.self !== window.top) document.querySelector('form').target = '_blank';
+  // Inside the /pax tab frame, open Buttondown's confirmation and the social links in a new tab (they can't be framed).
+  if (window.self !== window.top) document.querySelectorAll('form, .join__social a').forEach((n) => { n.target = '_blank'; });
 </script>
 
 <style>
@@ -37,5 +48,8 @@ import Logo from '../components/Logo.astro';
     display:grid;
     align-content:center;
   }
+  .join__social a{text-decoration:none}
+  .join__social a:hover{color:var(--color-coral)}
+  .join__social i{font-size:1.8rem;vertical-align:middle}
   .join__logo{inline-size:min(14rem,70%);margin-inline:auto}
 </style>

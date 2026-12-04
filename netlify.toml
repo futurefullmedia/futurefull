@@ -11,3 +11,9 @@
   to = "https://tally.so/r/4axPxO"
   status = 302
   force = true
+
+# Bluesky handle verification for futurefullstories.com
+[[headers]]
+  for = "/.well-known/atproto-did"
+  [headers.values]
+    Content-Type = "text/plain"
