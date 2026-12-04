@@ -27,7 +27,7 @@ const types = ['Interview', 'Candid', 'B-Roll'];
         <input class="input" name="entry.1688344061" required autocapitalize="words" enterkeyhint="next" />
       </label>
       <label class="field"><span class="eyebrow">Handle / contact</span>
-        <input class="input" name="entry.1327396106" required autocapitalize="none" enterkeyhint="next" />
+        <input class="input" name="entry.1327396106" autocapitalize="none" enterkeyhint="next" />
       </label>
       <label class="field"><span class="eyebrow">Notes</span>
         <textarea class="input" name="entry.2140301494" rows="2"></textarea>
@@ -68,6 +68,8 @@ const types = ['Interview', 'Candid', 'B-Roll'];
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const entry = Object.fromEntries(new FormData(form));
+    // The Google Form requires a handle, so an empty one goes in as two dashes.
+    entry['entry.1327396106'] = entry['entry.1327396106'].trim() || '--';
     save([...queue(), entry]);
     // Shooter and type stay for the next shot; the rest clear.
     form.querySelectorAll('input.input, textarea').forEach((el) => { el.value = ''; });
