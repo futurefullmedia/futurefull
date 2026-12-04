@@ -8,6 +8,7 @@ const slotsUrl = 'https://calendar.google.com/calendar/u/0/appointments/schedule
 const tabs = [
   { id: 'signup', label: 'Signup', icon: 'fas fa-envelope', src: '/fob/', qr: '/qr-fob.svg', qrUrl: 'futurefullstories.com/fob' },
   { id: 'schedule', label: 'Schedule', icon: 'fas fa-calendar-days', schedule: true },
+  { id: 'booths', label: 'Booths', icon: 'fas fa-list-check', booths: true },
   { id: 'release', label: 'Release', icon: 'fas fa-file-signature', qr: '/qr-sign.svg', qrUrl: 'futurefullstories.com/sign', open: '/sign' },
   { id: 'shots', label: 'Shots', icon: 'fas fa-video', src: '/shot/' },
 ];
@@ -50,6 +51,19 @@ const tabs = [
             <div class="sched__list" id="sched" aria-live="polite"><p class="sched__msg">Loading…</p></div>
           </div>
         )}
+        {t.booths && (
+          <div class="booths">
+            <div class="booths__bar">
+              <form id="booth-form" class="booths__form" autocomplete="off">
+                <input class="booths__name" name="name" placeholder="Name" required aria-label="Booth or company name" autocapitalize="words" enterkeyhint="next" />
+                <input class="booths__num" name="booth" placeholder="Booth #" aria-label="Booth number" autocapitalize="characters" enterkeyhint="done" />
+                <button type="submit" class="booths__add" aria-label="Add booth"><i class="fas fa-plus" aria-hidden="true"></i></button>
+              </form>
+              <div class="booths__count"><span id="booth-count"></span><button type="button" id="booth-clear">Clear visited</button></div>
+            </div>
+            <div class="booths__list" id="booth-list"></div>
+          </div>
+        )}
         {t.src && <iframe data-src={t.src} title={t.label} allow="clipboard-write"></iframe>}
         {t.qr && (
           <div class="qr stack space-s0" hidden={!!t.src}>
@@ -80,6 +94,7 @@ const tabs = [
       const f = p.querySelector('iframe');
       if (on && f && !f.src) f.src = f.dataset.src;
       if (on && p.querySelector('#sched')) loadSchedule();
+      if (on && p.querySelector('#booth-list')) syncBooths();
     });
     history.replaceState(null, '', `#${id}`);
   }
@@ -196,6 +211,93 @@ const tabs = [
   }
 
   const go = (k) => { sel = k; renderSchedule(k === dayKey(new Date())); };
+  // Shared booth checklist. `server` is the last list fetched; `outbox` holds changes not yet sent, so the
+  // phone keeps working offline and everything is applied on top of the server list for display.
+  const BOOTHS_KEY = 'pax-booths-v2';
+  const BOOTHS_API = '/.netlify/functions/pax-booths';
+  let server = [], outbox = [], net = 'ok', flushing = false;
+  try { ({ server = [], outbox = [] } = JSON.parse(localStorage.getItem(BOOTHS_KEY)) || {}); } catch {}
+  const persist = () => { try { localStorage.setItem(BOOTHS_KEY, JSON.stringify({ server, outbox })); } catch {} };
+  const applyOp = (list, op) => {
+    if (op.op === 'add') return list.some((b) => b.id === op.booth.id) ? list : [...list, op.booth];
+    if (op.op === 'set') return list.map((b) => (b.id === op.id ? { ...b, done: op.done } : b));
+    if (op.op === 'remove') return list.filter((b) => b.id !== op.id);
+    if (op.op === 'clearDone') return list.filter((b) => !b.done);
+    return list;
+  };
+  const view = () => outbox.reduce(applyOp, server);
+  const boothList = document.getElementById('booth-list');
+
+  function renderBooths() {
+    const booths = view();
+    const sorted = [...booths].sort((a, b) =>
+      (a.done - b.done) || (!a.booth - !b.booth) || a.booth.localeCompare(b.booth, undefined, { numeric: true }) || a.name.localeCompare(b.name));
+    const done = booths.filter((b) => b.done).length;
+    const count = booths.length ? `${done} of ${booths.length} visited` : 'Nothing added yet';
+    document.getElementById('booth-count').textContent = net === 'offline' ? `${count} · Offline, will sync` : count;
+    document.getElementById('booth-clear').hidden = !done;
+    const frag = document.createDocumentFragment();
+    for (const b of sorted) {
+      const row = el('div', 'booths__row');
+      row.dataset.done = b.done;
+      const label = el('label');
+      const box = el('input'); box.type = 'checkbox'; box.checked = b.done; box.dataset.id = b.id;
+      label.append(box, el('span', 'booths__num-tag', b.booth || '—'), el('span', 'booths__label', b.name));
+      const del = el('button', 'booths__del'); del.type = 'button'; del.dataset.id = b.id; del.setAttribute('aria-label', `Remove ${b.name}`);
+      const x = el('i', 'fas fa-xmark'); x.setAttribute('aria-hidden', 'true'); del.append(x);
+      row.append(label, del);
+      frag.append(row);
+    }
+    boothList.replaceChildren(frag);
+  }
+
+  // Send queued changes in order, then (if nothing was sent) fetch the latest list.
+  async function syncBooths() {
+    if (flushing) return;
+    flushing = true;
+    try {
+      let sent = false;
+      while (outbox.length) {
+        const res = await fetch(BOOTHS_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(outbox[0]) });
+        if (res.status >= 500) throw new Error(res.status);
+        if (res.ok) server = (await res.json()).booths;
+        outbox.shift(); sent = true; persist(); renderBooths();
+      }
+      if (!sent) {
+        const res = await fetch(BOOTHS_API, { cache: 'no-store' });
+        if (!res.ok) throw new Error(res.status);
+        server = (await res.json()).booths;
+      }
+      net = 'ok';
+    } catch { net = 'offline'; }
+    flushing = false;
+    persist(); renderBooths();
+  }
+  const queue = (op) => { outbox.push(op); persist(); renderBooths(); syncBooths(); };
+
+  document.getElementById('booth-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const { name: nameEl, booth: boothEl } = f.elements;
+    const name = nameEl.value.trim();
+    if (!name) return;
+    const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    queue({ op: 'add', booth: { id, name, booth: boothEl.value.trim(), done: false, t: Date.now() } });
+    f.reset(); nameEl.focus();
+  });
+  boothList.addEventListener('change', (e) => queue({ op: 'set', id: e.target.dataset.id, done: e.target.checked }));
+  boothList.addEventListener('click', (e) => {
+    const id = e.target.closest('.booths__del')?.dataset.id;
+    if (id) queue({ op: 'remove', id });
+  });
+  document.getElementById('booth-clear').addEventListener('click', () => {
+    if (confirm('Remove all visited booths for everyone?')) queue({ op: 'clearDone' });
+  });
+  renderBooths();
+  syncBooths();
+  setInterval(() => { if (!document.hidden && boothList.offsetParent) syncBooths(); }, 12000);
+  window.addEventListener('online', syncBooths);
+
   const qrDlg = document.getElementById('sched-qr');
   document.getElementById('sched-qr-open').addEventListener('click', () => qrDlg.showModal());
   document.getElementById('sched-qr-close').addEventListener('click', () => qrDlg.close());
@@ -218,7 +320,7 @@ const tabs = [
   .pax__tabs{
     order:2;
     display:grid;
-    grid-template-columns:repeat(4,1fr);
+    grid-auto-flow:column;grid-auto-columns:1fr;
     padding-block-end:env(safe-area-inset-bottom);
     background:var(--color-navy);
   }
@@ -257,6 +359,25 @@ const tabs = [
   .sched__filter{display:flex;gap:.4rem}
   .sched__filter button{padding:.35em .85em;border:0;border-radius:99px;background:color-mix(in srgb,var(--color-navy) 7%,transparent);color:var(--color-navy);font:inherit;font-size:.75rem;font-weight:700;cursor:pointer}
   .sched__filter button[aria-pressed="true"]{background:var(--color-navy);color:var(--color-cream)}
+  .booths{display:grid;grid-template-rows:auto minmax(0,1fr);min-block-size:0;background:#fff;color:var(--color-navy)}
+  .booths__bar{display:grid;gap:.5rem;padding:.6rem var(--s0) .5rem;border-block-end:1px solid color-mix(in srgb,var(--color-navy) 10%,transparent)}
+  .booths__form{display:flex;gap:.4rem}
+  .booths__form input{min-inline-size:0;padding:.65em .9em;border:0;border-radius:.6rem;background:color-mix(in srgb,var(--color-navy) 7%,#fff);color:var(--color-navy);font:inherit;font-size:1rem}
+  .booths__name{flex:1}
+  .booths__num{inline-size:6.5rem;flex:none}
+  .booths__add{display:grid;place-items:center;inline-size:2.9rem;flex:none;border:0;border-radius:.6rem;background:var(--color-navy);color:var(--color-cream);font-size:1.1rem;cursor:pointer}
+  .booths__count{display:flex;justify-content:space-between;align-items:center;font-size:.8rem;font-weight:700}
+  .booths__count button{padding:.3em .7em;border:0;border-radius:99px;background:color-mix(in srgb,var(--color-navy) 8%,transparent);color:var(--color-navy);font:inherit;font-size:.75rem;cursor:pointer}
+  .booths__count button[hidden]{display:none}
+  .booths__list{overflow-y:auto;display:grid;align-content:start;gap:.5rem;padding:var(--s0)}
+  .booths__row{display:flex;align-items:center;border-radius:.75rem;background:color-mix(in srgb,var(--color-navy) 7%,#fff)}
+  .booths__row label{flex:1;display:flex;align-items:center;gap:.75rem;min-inline-size:0;padding:.8rem .85rem;cursor:pointer}
+  .booths__row input{inline-size:1.4rem;block-size:1.4rem;flex:none;accent-color:var(--color-navy)}
+  .booths__num-tag{min-inline-size:3.2rem;font-size:.85rem;font-weight:800}
+  .booths__label{font-weight:600;overflow-wrap:anywhere}
+  .booths__row[data-done=true]{opacity:.5}
+  .booths__row[data-done=true] .booths__label{text-decoration:line-through}
+  .booths__del{display:grid;place-items:center;inline-size:2.8rem;block-size:2.8rem;flex:none;border:0;background:transparent;color:var(--color-navy);font-size:1rem;cursor:pointer;opacity:.6}
   .sched__book{display:flex;gap:.4rem}
   .sched__qrbtn{display:grid;place-items:center;inline-size:2.5rem;flex:none;border:0;border-radius:99px;background:color-mix(in srgb,var(--color-navy) 8%,transparent);color:var(--color-navy);font-size:1.1rem;cursor:pointer}
   .qrdlg{margin:auto;inline-size:min(92vw,24rem);padding:var(--s0);border:0;border-radius:1rem;background:var(--color-sun);color:var(--color-navy);text-align:center}

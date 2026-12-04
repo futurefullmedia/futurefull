@@ -2,7 +2,7 @@ import { defineConfig } from 'astro/config';
 import { loadEnv } from 'vite';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
-// Dev only: serves /.netlify/functions/pax-schedule by running the real function against copies of the private
+// Dev only: also serves /.netlify/functions/pax-booths from a JSON file. Serves /.netlify/functions/pax-schedule by running the real function against copies of the private
 // iCal feeds (URLs from .env) cached in node_modules/.cache/pax-ics. Add ?refresh to the function URL to re-pull.
 // Sample interview slots (Eastern, UTC-5) for today and the next three days, used while the real feed is empty.
 const mockDesc = '<b>Booked by</b>\\nJordan Lee\\njordan@example.com\\n<br><b>Preferred Guest</b>\\nSam and Kristin\\n<br><b>Topic for Interview</b>\\nHow tabletop games help with anxiety.\\n<br><p>Book a 20-minute media interview at PAX Unplugged 2026.</p><p>Please include your outlet and topics of interest.<br><br>Sam is UNAVAILABLE: SUNDAY 12-2</p>';
@@ -44,6 +44,25 @@ const paxScheduleDev = () => ({
           if (feed === 'slots' && !text.includes('BEGIN:VEVENT')) text = mockSlots();
           res.setHeader('Content-Type', 'text/calendar');
           return res.end(text);
+        }
+
+        if (url.pathname === '/.netlify/functions/pax-booths') {
+          const file = new URL('./node_modules/.cache/pax-booths.json', import.meta.url);
+          const data = JSON.parse(await readFile(file, 'utf8').catch(() => '{}'));
+          const store = {
+            list: async () => Object.keys(data),
+            get: async (k) => data[k] ?? null,
+            set: async (k, v) => { data[k] = v; await writeFile(file, JSON.stringify(data)); },
+            delete: async (k) => { delete data[k]; await writeFile(file, JSON.stringify(data)); },
+          };
+          const chunks = [];
+          for await (const c of req) chunks.push(c);
+          const request = new Request(`http://${req.headers.host}${req.url}`, { method: req.method, body: req.method === 'GET' ? undefined : Buffer.concat(chunks) });
+          const { handleBooths } = await server.ssrLoadModule('/src/lib/booths.ts');
+          const out = await handleBooths(request, store);
+          res.statusCode = out.status;
+          res.setHeader('Content-Type', 'application/json');
+          return res.end(await out.text());
         }
 
         if (url.pathname === '/.netlify/functions/pax-schedule') {
