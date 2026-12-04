@@ -3,6 +3,7 @@ import Base from '../layouts/Base.astro';
 
 // Team hub for PAX Unplugged 2026. Unlisted. Release shows the /sign QR code to scan; the other tabs load
 // their page in a frame on first open.
+const slotsUrl = 'https://calendar.google.com/calendar/u/0/appointments/schedules/AcZssZ1TdEJGqpFjPxdO9hX4EO8JCXcqbSGlL1dY4HELNW7TPljDgmyAZElzm_Vqex91mjqy30BYRH1n';
 // Deep-link with #release, #shots, #signup.
 const tabs = [
   { id: 'signup', label: 'Signup', icon: 'fas fa-envelope', src: '/fob/', qr: '/qr-fob.svg', qrUrl: 'futurefullstories.com/fob' },
@@ -41,6 +42,7 @@ const tabs = [
                 <button type="button" data-filter="team" aria-pressed="false">Team</button>
                 <button type="button" data-filter="slots" aria-pressed="false">Interviews</button>
               </div>
+              <a class="sched__signup" href={slotsUrl} target="_blank" rel="noopener"><i class="fas fa-calendar-plus" aria-hidden="true"></i> Sign up for an interview slot</a>
             </div>
             <div class="sched__list" id="sched" aria-live="polite"><p class="sched__msg">Loading…</p></div>
           </div>
@@ -228,6 +230,8 @@ const tabs = [
   .sched__filter{display:flex;gap:.4rem}
   .sched__filter button{padding:.35em .85em;border:0;border-radius:99px;background:color-mix(in srgb,var(--color-navy) 7%,transparent);color:var(--color-navy);font:inherit;font-size:.75rem;font-weight:700;cursor:pointer}
   .sched__filter button[aria-pressed="true"]{background:var(--color-navy);color:var(--color-cream)}
+  .sched__signup{display:flex;justify-content:center;align-items:center;gap:.5rem;padding:.65em 1em;border-radius:99px;background:var(--color-coral);color:var(--color-navy);font-size:.8rem;font-weight:800;text-decoration:none}
+  .sched__signup:active{filter:brightness(.95)}
   .sched__list{position:relative;overflow-y:auto;padding:var(--s0)}
   .sched__items{display:grid;gap:.5rem;margin:0;padding:0;list-style:none}
   .sched__card{display:grid;grid-template-columns:4.6rem 1fr;gap:.75rem;padding:.7rem .85rem;border-radius:.75rem;background:color-mix(in srgb,var(--color-navy) 7%,#fff)}
