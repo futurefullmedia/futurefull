@@ -3,6 +3,7 @@ import Base from '../layouts/Base.astro';
 
 // Team hub for PAX Unplugged 2026. Unlisted. Release shows the /sign QR code to scan; the other tabs load
 // their page in a frame on first open.
+const releaseUrl = 'https://tally.so/r/4axPxO';
 const slotsUrl = 'https://calendar.google.com/calendar/u/0/appointments/schedules/AcZssZ1TdEJGqpFjPxdO9hX4EO8JCXcqbSGlL1dY4HELNW7TPljDgmyAZElzm_Vqex91mjqy30BYRH1n';
 // Deep-link with #release, #shots, #signup.
 const tabs = [
@@ -77,11 +78,39 @@ const tabs = [
   </div>
 </Base>
 
+<dialog class="qrdlg" id="rel-dlg" aria-labelledby="rel-title" data-url={releaseUrl}>
+  <h3 id="rel-title"></h3>
+  <div id="rel-qr" class="rel__qr"></div>
+  <ul id="rel-fields" class="rel__fields" role="list"></ul>
+  <div class="rel__actions">
+    <a class="btn" data-variant="accent" id="rel-open" target="_blank" rel="noopener">Open on this phone</a>
+    <button type="button" class="btn" id="rel-copy">Copy link</button>
+    <button type="button" class="btn" id="rel-close">Close</button>
+  </div>
+</dialog>
+
 <dialog class="qrdlg" id="sched-qr" aria-label="Interview sign-up QR code">
   <img src="/qr-slots.svg" width="1200" height="1200" alt="QR code for futurefullstories.com/slots" />
   <p class="qr__url">futurefullstories.com/slots</p>
   <button type="button" class="btn" data-variant="accent" id="sched-qr-close">Close</button>
 </dialog>
+
+<script>
+  import qrcode from 'qrcode-generator';
+
+  // Live QR code as an SVG string, navy on sun yellow like the other QR codes.
+  (window as unknown as { paxQR: (text: string) => string }).paxQR = (text) => {
+    const qr = qrcode(0, 'M');
+    qr.addData(text);
+    qr.make();
+    const n = qr.getModuleCount();
+    const pad = 4;
+    const size = n + pad * 2;
+    let d = '';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + pad} ${r + pad}h1v1h-1z`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" role="img" aria-label="QR code for the release form"><path fill="#FBCA16" d="M0 0h${size}v${size}H0z"/><path fill="#161543" d="${d}"/></svg>`;
+  };
+</script>
 
 <script is:inline>
   const tabs = [...document.querySelectorAll('[role=tab]')];
@@ -183,6 +212,13 @@ const tabs = [
         more.append(dl);
         if (d.about) more.append(el('p', 'sched__about', d.about));
         body.append(more);
+      }
+      const rel = e.kind === 'slots' && d ? releaseFor(d) : null;
+      if (rel) {
+        const b = el('button', 'sched__rel', 'Release form');
+        b.type = 'button';
+        b.addEventListener('click', () => openRelease(rel));
+        body.append(b);
       }
       li.append(t, body);
       list.append(li);
@@ -298,6 +334,37 @@ const tabs = [
   setInterval(() => { if (!document.hidden && boothList.offsetParent) syncBooths(); }, 12000);
   window.addEventListener('online', syncBooths);
 
+  // Release form link prefilled from a booking's answers. Needs hidden fields named name, pronouns, email and
+  // handle on the Tally form (with each question's default answer set to its hidden field) to take effect.
+  function releaseFor(d) {
+    const field = (re) => d.fields.find((f) => re.test(f.label))?.value || '';
+    const lines = field(/^booked by$/i).split('\n').map((l) => l.trim()).filter(Boolean);
+    if (!lines.length) return null;
+    const email = lines.find((l) => /\S+@\S+/.test(l)) || '';
+    const name = lines.find((l) => l !== email) || '';
+    const social = field(/social/i) || field(/handle/i);
+    const handle = social.match(/@\S+/)?.[0] || social.split('\n')[0];
+    const values = { name, pronouns: field(/^pronouns$/i), email, handle };
+    const used = Object.entries(values).filter(([, v]) => v);
+    const base = document.getElementById('rel-dlg').dataset.url;
+    const url = used.length ? `${base}?${used.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}` : base;
+    return { name: name || 'this guest', used, url };
+  }
+  const relDlg = document.getElementById('rel-dlg');
+  function openRelease(rel) {
+    document.getElementById('rel-title').textContent = `Release form for ${rel.name}`;
+    document.getElementById('rel-qr').innerHTML = window.paxQR(rel.url);
+    document.getElementById('rel-open').href = rel.url;
+    const labels = { name: 'Name', pronouns: 'Pronouns', email: 'Email', handle: 'Handle' };
+    document.getElementById('rel-fields').replaceChildren(...rel.used.map(([k, v]) => el('li', '', `${labels[k]}: ${v}`)));
+    const copy = document.getElementById('rel-copy');
+    copy.textContent = 'Copy link';
+    copy.onclick = async () => { try { await navigator.clipboard.writeText(rel.url); copy.textContent = 'Copied'; } catch { copy.textContent = 'Copy failed'; } };
+    relDlg.showModal();
+  }
+  document.getElementById('rel-close').addEventListener('click', () => relDlg.close());
+  relDlg.addEventListener('click', (e) => { if (e.target === relDlg) relDlg.close(); });
+
   const qrDlg = document.getElementById('sched-qr');
   document.getElementById('sched-qr-open').addEventListener('click', () => qrDlg.showModal());
   document.getElementById('sched-qr-close').addEventListener('click', () => qrDlg.close());
@@ -407,6 +474,12 @@ const tabs = [
   .sched__more dt{font-size:.68rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.6}
   .sched__more dd{margin:0;white-space:pre-line;overflow-wrap:anywhere}
   .sched__about{margin:.6rem 0 0;padding-block-start:.6rem;border-block-start:1px solid color-mix(in srgb,var(--color-navy) 12%,transparent);white-space:pre-line;opacity:.8}
+  .sched__rel{justify-self:start;margin-block-start:.4rem;padding:.4em .9em;border:0;border-radius:99px;background:var(--color-navy);color:var(--color-cream);font:inherit;font-size:.75rem;font-weight:800;cursor:pointer}
+  #rel-dlg h3{margin:0;font-size:1.05rem;line-height:1.2}
+  .rel__qr{inline-size:100%}
+  .rel__qr svg{inline-size:100%;block-size:auto}
+  .rel__fields{display:grid;gap:.15rem;margin:0;padding:0;font-size:.8rem;text-align:start;justify-self:stretch;overflow-wrap:anywhere}
+  .rel__actions{display:grid;gap:.5rem;justify-self:stretch}
   .sched__now{position:relative;display:flex;align-items:center;block-size:1rem;color:var(--color-coral);font-size:.7rem;font-weight:800}
   .sched__now::before{content:"";inline-size:.6rem;block-size:.6rem;margin-inline-start:-.2rem;border-radius:99px;background:currentColor}
   .sched__now::after{content:"";flex:1;block-size:2px;background:currentColor}
