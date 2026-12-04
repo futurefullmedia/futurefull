@@ -44,12 +44,30 @@ export type CalEvent = {
 const unescapeText = (v: string) =>
   v.replace(/\\n/gi, '\n').replace(/\\,/g, ',').replace(/\\;/g, ';').replace(/\\\\/g, '\\');
 
-// 20261026T220000Z or 20261026 (all-day) -> Date
-const parseDate = (v: string) => {
-  const m = v.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2}))?/);
+// Offset (ms) of `tz` from UTC at the given instant.
+const tzOffset = (at: number, tz: string) => {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' })
+      .formatToParts(new Date(at)).map((x) => [x.type, +x.value]),
+  );
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(at / 1000) * 1000;
+};
+
+// 20261026T220000Z (UTC), 20261026T170000 with TZID=America/New_York (or no zone: the calendar's own, Eastern),
+// or 20261026 (all-day) -> Date
+const parseDate = (v: string, tzid = 'America/New_York') => {
+  const m = v.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?/);
   if (!m) return new Date(NaN);
-  const [, y, mo, d, h = '12', mi = '00', s = '00'] = m;
-  return new Date(`${y}-${mo}-${d}T${h}:${mi}:${s}Z`);
+  const [, y, mo, d, h = '12', mi = '00', s = '00', z] = m;
+  const utc = Date.UTC(+y, +mo - 1, +d, +h, +mi, +s);
+  if (z || m[4] === undefined) return new Date(utc);
+  try {
+    // Two passes so times near a daylight-saving change land on the right offset.
+    const guess = utc - tzOffset(utc, tzid);
+    return new Date(utc - tzOffset(guess, tzid));
+  } catch {
+    return new Date(utc);
+  }
 };
 
 // Empty, a link, or a platform name = URL; anything else (a venue or address) = IRL.
@@ -76,12 +94,16 @@ export function parseEvents(raw: string, since = new Date()): CalEvent[] {
   for (const block of unfolded.split('BEGIN:VEVENT').slice(1)) {
     const f: Record<string, string> = {};
     for (const line of block.split('\n')) {
-      const m = line.match(/^([A-Z-]+)(?:;[^:]*)?:(.*)$/);
-      if (m && ['SUMMARY', 'DTSTART', 'DTEND', 'LOCATION', 'URL', 'DESCRIPTION'].includes(m[1])) f[m[1]] = unescapeText(m[2]);
+      const m = line.match(/^([A-Z-]+)((?:;[^:]*)?):(.*)$/);
+      if (m && ['SUMMARY', 'DTSTART', 'DTEND', 'LOCATION', 'URL', 'DESCRIPTION'].includes(m[1])) {
+        f[m[1]] = unescapeText(m[3]);
+        const tzid = m[2].match(/;TZID=([^;:]+)/i)?.[1];
+        if (tzid) f[`${m[1]}_TZ`] = tzid;
+      }
     }
     if (!f.DTSTART) continue;
-    const start = parseDate(f.DTSTART);
-    const end = f.DTEND ? parseDate(f.DTEND) : start;
+    const start = parseDate(f.DTSTART, f.DTSTART_TZ);
+    const end = f.DTEND ? parseDate(f.DTEND, f.DTEND_TZ ?? f.DTSTART_TZ) : start;
     if (end < since) continue;
 
     // A line like "CTA: Sign up" sets the button label and is kept out of the public blurb.
