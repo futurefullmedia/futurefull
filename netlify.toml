@@ -12,6 +12,13 @@
   status = 302
   force = true
 
+# Short link to book a PAX interview slot (QR code on the schedule tab goes to /slots).
+[[redirects]]
+  from = "/slots"
+  to = "https://calendar.google.com/calendar/u/0/appointments/schedules/AcZssZ1TdEJGqpFjPxdO9hX4EO8JCXcqbSGlL1dY4HELNW7TPljDgmyAZElzm_Vqex91mjqy30BYRH1n"
+  status = 302
+  force = true
+
 # Bluesky handle verification for futurefullstories.com
 [[headers]]
   for = "/.well-known/atproto-did"

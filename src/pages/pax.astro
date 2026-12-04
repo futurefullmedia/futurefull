@@ -42,7 +42,10 @@ const tabs = [
                 <button type="button" data-filter="team" aria-pressed="false">Team</button>
                 <button type="button" data-filter="slots" aria-pressed="false">Interviews</button>
               </div>
-              <a class="sched__signup" href={slotsUrl} target="_blank" rel="noopener"><i class="fas fa-calendar-plus" aria-hidden="true"></i> Sign up for an interview slot</a>
+              <div class="sched__book">
+                <a class="sched__signup" href={slotsUrl} target="_blank" rel="noopener"><i class="fas fa-calendar-plus" aria-hidden="true"></i> Sign up for an interview slot</a>
+                <button type="button" class="sched__qrbtn" id="sched-qr-open" aria-label="Show QR code for interview sign-up"><i class="fas fa-qrcode" aria-hidden="true"></i></button>
+              </div>
             </div>
             <div class="sched__list" id="sched" aria-live="polite"><p class="sched__msg">Loading…</p></div>
           </div>
@@ -59,6 +62,12 @@ const tabs = [
     ))}
   </div>
 </Base>
+
+<dialog class="qrdlg" id="sched-qr" aria-label="Interview sign-up QR code">
+  <img src="/qr-slots.svg" width="1200" height="1200" alt="QR code for futurefullstories.com/slots" />
+  <p class="qr__url">futurefullstories.com/slots</p>
+  <button type="button" class="btn" data-variant="accent" id="sched-qr-close">Close</button>
+</dialog>
 
 <script is:inline>
   const tabs = [...document.querySelectorAll('[role=tab]')];
@@ -173,6 +182,10 @@ const tabs = [
   }
 
   const go = (k) => { sel = k; renderSchedule(k === dayKey(new Date())); };
+  const qrDlg = document.getElementById('sched-qr');
+  document.getElementById('sched-qr-open').addEventListener('click', () => qrDlg.showModal());
+  document.getElementById('sched-qr-close').addEventListener('click', () => qrDlg.close());
+  qrDlg.addEventListener('click', (e) => { if (e.target === qrDlg) qrDlg.close(); });
   document.getElementById('sched-prev').addEventListener('click', () => go(nextOpen(sel, -1)));
   document.getElementById('sched-next').addEventListener('click', () => go(nextOpen(sel, 1)));
   document.getElementById('sched-today').addEventListener('click', () => go(open(dayKey(new Date())) ? dayKey(new Date()) : nextOpen(dayKey(new Date()), 1)));
@@ -230,7 +243,14 @@ const tabs = [
   .sched__filter{display:flex;gap:.4rem}
   .sched__filter button{padding:.35em .85em;border:0;border-radius:99px;background:color-mix(in srgb,var(--color-navy) 7%,transparent);color:var(--color-navy);font:inherit;font-size:.75rem;font-weight:700;cursor:pointer}
   .sched__filter button[aria-pressed="true"]{background:var(--color-navy);color:var(--color-cream)}
-  .sched__signup{display:flex;justify-content:center;align-items:center;gap:.5rem;padding:.65em 1em;border-radius:99px;background:var(--color-coral);color:var(--color-navy);font-size:.8rem;font-weight:800;text-decoration:none}
+  .sched__book{display:flex;gap:.4rem}
+  .sched__qrbtn{display:grid;place-items:center;inline-size:2.5rem;flex:none;border:0;border-radius:99px;background:color-mix(in srgb,var(--color-navy) 8%,transparent);color:var(--color-navy);font-size:1.1rem;cursor:pointer}
+  .qrdlg{margin:auto;inline-size:min(92vw,24rem);padding:var(--s0);border:0;border-radius:1rem;background:var(--color-sun);color:var(--color-navy);text-align:center}
+  .qrdlg::backdrop{background:rgb(22 21 67 / .6)}
+  .qrdlg[open]{display:grid;gap:var(--s0);justify-items:center}
+  .qrdlg img{inline-size:100%;block-size:auto}
+  .qrdlg .qr__url{margin:0}
+  .sched__signup{flex:1;display:flex;justify-content:center;align-items:center;gap:.5rem;padding:.65em 1em;border-radius:99px;background:var(--color-coral);color:var(--color-navy);font-size:.8rem;font-weight:800;text-decoration:none}
   .sched__signup:active{filter:brightness(.95)}
   .sched__list{position:relative;overflow-y:auto;padding:var(--s0)}
   .sched__items{display:grid;gap:.5rem;margin:0;padding:0;list-style:none}
