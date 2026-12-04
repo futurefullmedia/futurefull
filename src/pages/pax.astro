@@ -316,11 +316,11 @@ const tabs = [
 </script>
 
 <style is:global>
-  .pax{display:grid;grid-template-rows:minmax(0,1fr) auto;block-size:100dvh;background:var(--color-sun)}
+  .pax{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;block-size:100dvh;background:var(--color-sun)}
   .pax__tabs{
     order:2;
     display:grid;
-    grid-auto-flow:column;grid-auto-columns:1fr;
+    grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);
     padding-block-end:env(safe-area-inset-bottom);
     background:var(--color-navy);
   }
@@ -328,28 +328,28 @@ const tabs = [
     display:grid;
     justify-items:center;
     gap:.3rem;
-    padding:.7em .2em .6em;
+    padding:.7em .1em .6em;
     border:0;
     border-radius:0;
     background:transparent;
     color:var(--color-cream);
     font:inherit;
-    font-size:.7rem;
+    font-size:.62rem;
     font-weight:800;
-    letter-spacing:.08em;
+    letter-spacing:.04em;
     text-transform:uppercase;
     cursor:pointer;
   }
   .pax__tabs i{font-size:1.25rem}
   .pax__tabs button[aria-selected="true"]{background:var(--color-sun);color:var(--color-navy)}
   .pax__tabs button:focus-visible{outline:3px solid var(--color-coral);outline-offset:-3px}
-  [role=tabpanel]{display:grid;grid-template-rows:auto minmax(0,1fr);min-block-size:0}
+  [role=tabpanel]{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);min-block-size:0}
   [role=tabpanel][hidden]{display:none}
   [role=tabpanel] > :not(.pax__view){grid-row:2}
   [role=tabpanel] iframe{display:block;inline-size:100%;block-size:100%;border:0}
   [role=tabpanel] iframe[hidden],.qr[hidden]{display:none}
-  .sched{display:grid;grid-template-rows:auto minmax(0,1fr);min-block-size:0;background:#fff;color:var(--color-navy)}
-  .sched__bar{display:grid;gap:.5rem;padding:.6rem var(--s0) .5rem;border-block-end:1px solid color-mix(in srgb,var(--color-navy) 10%,transparent)}
+  .sched{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);min-block-size:0;background:#fff;color:var(--color-navy)}
+  .sched__bar{display:grid;grid-template-columns:minmax(0,1fr);gap:.5rem;padding:.6rem var(--s0) .5rem;border-block-end:1px solid color-mix(in srgb,var(--color-navy) 10%,transparent)}
   .sched__nav{display:flex;align-items:center;gap:.25rem}
   .sched__nav h2{flex:1;margin:0;font-family:var(--font-body);font-variation-settings:normal;font-weight:800;font-size:1.05rem;line-height:1.2;text-align:center;text-transform:none;letter-spacing:0}
   .sched__nav button{display:grid;place-items:center;inline-size:2.4rem;block-size:2.4rem;padding:0;border:0;border-radius:99px;background:transparent;color:var(--color-navy);font:inherit;cursor:pointer}
@@ -359,8 +359,8 @@ const tabs = [
   .sched__filter{display:flex;gap:.4rem}
   .sched__filter button{padding:.35em .85em;border:0;border-radius:99px;background:color-mix(in srgb,var(--color-navy) 7%,transparent);color:var(--color-navy);font:inherit;font-size:.75rem;font-weight:700;cursor:pointer}
   .sched__filter button[aria-pressed="true"]{background:var(--color-navy);color:var(--color-cream)}
-  .booths{display:grid;grid-template-rows:auto minmax(0,1fr);min-block-size:0;background:#fff;color:var(--color-navy)}
-  .booths__bar{display:grid;gap:.5rem;padding:.6rem var(--s0) .5rem;border-block-end:1px solid color-mix(in srgb,var(--color-navy) 10%,transparent)}
+  .booths{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);min-block-size:0;background:#fff;color:var(--color-navy)}
+  .booths__bar{display:grid;grid-template-columns:minmax(0,1fr);gap:.5rem;padding:.6rem var(--s0) .5rem;border-block-end:1px solid color-mix(in srgb,var(--color-navy) 10%,transparent)}
   .booths__form{display:flex;gap:.4rem}
   .booths__form input{min-inline-size:0;padding:.65em .9em;border:0;border-radius:.6rem;background:color-mix(in srgb,var(--color-navy) 7%,#fff);color:var(--color-navy);font:inherit;font-size:1rem}
   .booths__name{flex:1}
